@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "168467928216",
+    "project_id": "tawleefa-mo74",
+    "storage_bucket": "tawleefa-mo74.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168467928216:android:41d549dd2518575dea2ced",
+        "android_client_info": {
+          "package_name": "com.example.tadbirrah"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6-wFh8ScGXAAuFeVZLJuDxoVTun8WA2o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

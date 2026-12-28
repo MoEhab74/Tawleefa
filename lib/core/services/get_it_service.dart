@@ -6,6 +6,7 @@ import 'package:tadbirrah/core/services/connectivity_service.dart';
 import 'package:tadbirrah/core/services/household_setup_service.dart';
 import 'package:tadbirrah/core/services/local_notification_service.dart';
 import 'package:tadbirrah/core/services/notification_scheduler_service.dart';
+import 'package:tadbirrah/core/services/push_notification_service.dart';
 import 'package:tadbirrah/core/services/sync_service.dart';
 import 'package:tadbirrah/core/theme/theme_cubit.dart';
 import 'package:tadbirrah/features/auth/data/repos/auth_repo.dart';
@@ -69,6 +70,12 @@ Future<void> setupGetIt() async {
   getIt.registerLazySingleton<LocalNotificationService>(
     () => LocalNotificationService(),
   );
+  getIt.registerLazySingleton<PushNotificationService>(
+    () => PushNotificationService(
+      localNotifications: getIt<LocalNotificationService>(),
+      supabaseClient: getIt<SupabaseClient>(),
+    ),
+  );
   getIt.registerLazySingleton<NotificationSchedulerService>(
     () => NotificationSchedulerService(
       localNotificationService: getIt<LocalNotificationService>(),
@@ -101,6 +108,7 @@ Future<void> setupGetIt() async {
       householdSetupService: getIt<HouseholdSetupService>(),
       appDatabase: getIt<AppDatabase>(),
       shoppingRepo: getIt<ShoppingRepo>(),
+      pushNotificationService: getIt<PushNotificationService>(),
     ),
   );
 

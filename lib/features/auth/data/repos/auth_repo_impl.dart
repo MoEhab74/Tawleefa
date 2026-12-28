@@ -6,6 +6,7 @@ import 'package:tadbirrah/core/api/api_endpoints.dart';
 import 'package:tadbirrah/core/database/app_database.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/core/services/household_setup_service.dart';
+import 'package:tadbirrah/core/services/push_notification_service.dart';
 import 'package:tadbirrah/features/auth/data/models/auth_user_model.dart';
 import 'package:tadbirrah/features/auth/data/repos/auth_repo.dart';
 import 'package:tadbirrah/features/shopping_list/data/repos/shopping_repo.dart';
@@ -15,12 +16,14 @@ class AuthRepoImpl implements AuthRepo {
   final HouseholdSetupService householdSetupService;
   final AppDatabase appDatabase;
   final ShoppingRepo shoppingRepo;
+  final PushNotificationService pushNotificationService;
 
   AuthRepoImpl({
     required this.supabaseClient,
     required this.householdSetupService,
     required this.appDatabase,
     required this.shoppingRepo,
+    required this.pushNotificationService,
   });
 
   @override
@@ -172,6 +175,9 @@ class AuthRepoImpl implements AuthRepo {
   @override
   Future<Either<ErrorModel, void>> logout() async {
     try {
+      // Remove this device's FCM token while auth.uid() is still valid for RLS
+      await pushNotificationService.removeCurrentDeviceToken();
+
       await supabaseClient.auth.signOut();
 
       // Best-effort Google Sign-In signOut so the account picker shows next time.

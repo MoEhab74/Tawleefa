@@ -1,4 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -12,8 +14,10 @@ import 'package:tadbirrah/core/services/local_notification_service.dart';
 import 'package:tadbirrah/core/services/logged_in_service.dart';
 import 'package:tadbirrah/core/services/notification_navigation_handler.dart';
 import 'package:tadbirrah/core/services/onboarding_service.dart';
+import 'package:tadbirrah/core/services/push_notification_service.dart';
 import 'package:tadbirrah/core/services/sync_service.dart';
 import 'package:tadbirrah/core/theme/theme_cubit.dart';
+import 'package:tadbirrah/firebase_options.dart';
 import 'core/cache/cache_helper.dart';
 import 'core/routing/app_router.dart';
 import 'core/services/get_it_service.dart';
@@ -24,6 +28,13 @@ void main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // Set up Firebase Messaging background handler
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   // Initialize SharedPreferences CacheHelper
   await CacheHelper.init();
@@ -44,19 +55,27 @@ void main() async {
         ApiKeys.supabasePublishableKey ?? 'YOUR_SUPABASE_PUBLISHABLE_KEY',
   );
 
+  // Initialize Push Notification Service after Supabase so token sync works immediately
+  try {
+    await getIt<PushNotificationService>().init();
+  } catch (e) {
+    debugPrint('PushNotificationService init skipped: $e');
+  }
+
   // Start offline-to-online sync listener
   getIt<SyncService>().startListening();
   // Determine the initial route based on onboarding, auth, and household setup status
   final initialLocation = await _getInitialLocation();
   AppRouter.init(initialLocation);
 
-  // ربط الضغط على الإشعار (Foreground + Background) بعد تهيئة AppRouter
+  // Wire notification tap handling (Foreground + Background) after AppRouter init
   final localNotifications = getIt<LocalNotificationService>();
   localNotifications.onNotificationTap =
       NotificationNavigationHandler.handlePayload;
 
-  // لو التطبيق اتفتح أصلاً من ضغطة على إشعار وهو مقفول (Terminated)
-  final initialPayload = await localNotifications.getInitialPayload();
+  // Handle app launch from a notification while terminated
+  final initialPayload = await localNotifications.getInitialPayload() ??
+      await getIt<PushNotificationService>().getInitialPayload();
 
   // Remove the splash screen after initialization
   FlutterNativeSplash.remove();

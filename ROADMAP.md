@@ -29,7 +29,7 @@
 - [x] Integrated `flutter_local_notifications` + `timezone` + `flutter_timezone` with dynamic 7-day personalized lunch reminders (`NotificationSchedulerService`), automatic pantry expiry rescue alerts (`findBestRescueRecipeForIngredient`), and deep-link tap routing (`NotificationNavigationHandler`).
 - [x] Added **Reminder Time Picker** in `FamilyAppSettingsCard` to customize `households.reminder_time` and reschedule automatically.
 - [x] Wired the **Top Bar Notification Bell** (`FamilyTopBar`) with a live expiring-items badge and dedicated full-screen `NotificationsView` (daily reminder status, expiring pantry alerts with 1-tap rescue recipes, today's top pick).
-- [ ] *(Phase 2 — Optional Server Push)* Firebase FCM + Supabase `device_tokens` / `notifications` + Edge Function for backend broadcasts & seasonal pushes.
+- [x] *(Phase 2 — Server Push)* Integrated Firebase FCM (`PushNotificationService`) + Supabase `device_tokens` table/RLS/`upsert_device_token` RPC + `send-push-notification` Edge Function (FCM HTTP v1) for targeted & broadcast pushes respecting `notifications_enabled` with automatic stale-token cleanup.
 
 ### 5. Smart Pantry Enhancements
 - [x] **Optional Auto-Deduct After Cooking:** When finishing `CookingMode` or logging *"طبختها النهارده"*, ask *"نخصم المكونات اللي استخدمتها من مطبخك؟"* and deduct scaled quantities from `pantry_items`.
