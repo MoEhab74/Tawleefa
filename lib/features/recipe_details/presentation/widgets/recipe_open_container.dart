@@ -11,11 +11,13 @@ import 'package:tadbirrah/features/recipe_details/presentation/views/recipe_deta
 /// Smoothly expands a recipe card from its exact spot on screen into [RecipeDetailsView].
 class RecipeOpenContainer extends StatelessWidget {
   final RecipeModel recipe;
+  final bool? initialIsFavorite;
   final Widget Function(VoidCallback openContainer) closedBuilder;
 
   const RecipeOpenContainer({
     super.key,
     required this.recipe,
+    this.initialIsFavorite,
     required this.closedBuilder,
   });
 
@@ -39,7 +41,8 @@ class RecipeOpenContainer extends StatelessWidget {
         child: closedBuilder(openContainer),
       ),
       openBuilder: (context, _) => BlocProvider(
-        create: (_) => getIt<RecipeDetailsCubit>()..loadRecipe(recipe),
+        create: (_) => getIt<RecipeDetailsCubit>()
+          ..loadRecipe(recipe, initialIsFavorite: initialIsFavorite),
         child: const RecipeDetailsView(),
       ),
     );

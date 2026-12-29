@@ -27,6 +27,9 @@ abstract class KitchenRepo {
   /// Fast local-only read of the cached pantry items from Drift (0ms).
   Future<List<PantryItemModel>> getCachedPantryItems();
 
+  /// Synchronous in-memory pantry snapshot (0ms) for zero-flicker hydration.
+  List<PantryItemModel>? get cachedPantryItemsSync;
+
   Future<Either<ErrorModel, PantryItemModel>> addPantryItem({
     required String ingredientId,
     required double quantity,

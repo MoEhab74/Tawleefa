@@ -7,6 +7,9 @@ abstract class HouseholdRepo {
   /// Emits the updated [HouseholdModel] whenever household settings change.
   Stream<HouseholdModel> get onHouseholdChanged;
 
+  /// Synchronous in-memory household snapshot (0ms), if already loaded.
+  HouseholdModel? get cachedHousehold;
+
   /// Fetch the current authenticated user's household profile from Supabase.
   Future<Either<ErrorModel, HouseholdModel>> getHousehold();
 

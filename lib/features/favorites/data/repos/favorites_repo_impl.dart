@@ -38,6 +38,15 @@ class FavoritesRepoImpl implements FavoritesRepo {
   String? get _userId => supabaseClient.auth.currentUser?.id;
 
   @override
+  bool? getCachedIsFavorite(String recipeId) {
+    final userId = _userId;
+    if (userId == null || _cachedFavIdsUserId != userId || _cachedFavIds == null) {
+      return null;
+    }
+    return _cachedFavIds!.contains(recipeId);
+  }
+
+  @override
   Future<Either<ErrorModel, Set<String>>> getFavoriteRecipeIds() async {
     final userId = _userId;
     if (userId == null) return const Right({});

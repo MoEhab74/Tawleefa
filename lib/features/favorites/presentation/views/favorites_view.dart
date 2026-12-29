@@ -107,6 +107,7 @@ class FavoritesView extends StatelessWidget {
                           final item = items[index];
                           return RecipeOpenContainer(
                             recipe: item.recipe,
+                            initialIsFavorite: true,
                             closedBuilder: (openContainer) =>
                                 FavoriteRecipeCard(
                               item: item,

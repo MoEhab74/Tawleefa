@@ -27,20 +27,57 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     required this.shoppingRepo,
   }) : super(const RecipeDetailsState());
 
+  bool _userToggledFavoriteDuringLoad = false;
+
   Future<void> loadRecipe(
     RecipeModel recipe, {
     bool preserveServings = false,
+    bool? initialIsFavorite,
   }) async {
+    _userToggledFavoriteDuringLoad = false;
+
+    // Phase 0 (0ms synchronous hydration): populate favorite status, servings,
+    // and pantry immediately from in-memory repo caches so the very first frame
+    // of the OpenContainer animation renders with accurate data (zero flicker!).
+    final cachedHousehold = householdRepo.cachedHousehold;
+    final syncServings = preserveServings
+        ? state.servings
+        : (cachedHousehold != null && cachedHousehold.familySize > 0
+            ? cachedHousehold.familySize.clamp(1, 12)
+            : (recipe.baseServings > 0 ? recipe.baseServings : 4));
+
+    final syncIsFav = initialIsFavorite ??
+        favoritesRepo.getCachedIsFavorite(recipe.id) ??
+        state.isFavorite;
+
+    final syncPantryItems = kitchenRepo.cachedPantryItemsSync;
+    final syncPantryMap = syncPantryItems != null
+        ? groupPantryByIngredientId(syncPantryItems)
+        : state.pantryByIngredient;
+
     emit(state.copyWith(
       recipe: recipe,
-      servings: preserveServings
-          ? state.servings
-          : (recipe.baseServings > 0 ? recipe.baseServings : 4),
+      servings: syncServings,
+      pantryByIngredient: syncPantryMap,
+      isFavorite: syncIsFav,
       isLoading: true,
       clearError: true,
       clearFeedback: true,
     ));
 
+    // Phase 1: if in-memory pantry was cold, hydrate from Drift (~2ms) before
+    // waiting on slower network calls (notes / cookedToday).
+    if (syncPantryItems == null) {
+      final localPantry = await kitchenRepo.getCachedPantryItems();
+      if (isClosed) return;
+      if (localPantry.isNotEmpty) {
+        emit(state.copyWith(
+          pantryByIngredient: groupPantryByIngredientId(localPantry),
+        ));
+      }
+    }
+
+    // Phase 2: fetch/refresh remote details in parallel without blocking Frame 0.
     final householdFuture = householdRepo.getHousehold();
     final pantryFuture = () async {
       final cached = await kitchenRepo.getCachedPantryItems();
@@ -62,13 +99,13 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
 
     if (isClosed) return;
 
-    int initialServings = state.servings;
-    if (!preserveServings) {
+    int resolvedServings = state.servings;
+    if (!preserveServings && state.servings == syncServings) {
       householdRes.fold(
         (_) {},
         (household) {
           if (household.familySize > 0) {
-            initialServings = household.familySize.clamp(1, 12);
+            resolvedServings = household.familySize.clamp(1, 12);
           }
         },
       );
@@ -77,11 +114,13 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     final Map<String, List<PantryItemModel>> pantryByIngredient =
         groupPantryByIngredientId(pantryItems);
 
-    bool isFav = false;
-    favoritesRes.fold(
-      (_) {},
-      (favIds) => isFav = favIds.contains(recipe.id),
-    );
+    bool isFav = state.isFavorite;
+    if (!_userToggledFavoriteDuringLoad) {
+      favoritesRes.fold(
+        (_) {},
+        (favIds) => isFav = favIds.contains(recipe.id),
+      );
+    }
 
     List<CookingNoteModel> notes = const [];
     notesRes.fold(
@@ -106,7 +145,7 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     );
 
     emit(state.copyWith(
-      servings: initialServings,
+      servings: resolvedServings,
       pantryByIngredient: pantryByIngredient,
       shoppingItemIds: shoppingIds,
       isFavorite: isFav,
@@ -131,6 +170,7 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     final recipe = state.recipe;
     if (recipe == null) return;
 
+    _userToggledFavoriteDuringLoad = true;
     final previous = state.isFavorite;
     emit(state.copyWith(
       isFavorite: !previous,

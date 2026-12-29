@@ -7,6 +7,10 @@ typedef FavoriteChangeEvent = ({String recipeId, bool isFavorite});
 abstract class FavoritesRepo {
   Stream<FavoriteChangeEvent> get onFavoritesChanged;
 
+  /// Synchronous in-memory lookup (0ms) to avoid UI flicker when opening screens.
+  /// Returns `null` if favorites have not been loaded in this session yet.
+  bool? getCachedIsFavorite(String recipeId);
+
   Future<Either<ErrorModel, Set<String>>> getFavoriteRecipeIds();
 
   Future<Either<ErrorModel, List<RecipeModel>>> getFavoriteRecipes();

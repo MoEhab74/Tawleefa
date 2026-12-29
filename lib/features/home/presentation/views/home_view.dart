@@ -311,6 +311,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
                 animation: _pageController,
                 child: RecipeOpenContainer(
                   recipe: recipe,
+                  initialIsFavorite: isFav,
                   closedBuilder: (openContainer) => RecipeSuggestionCard(
                     title: recipe.nameAr,
                     matchPercent: item.matchPercent,

@@ -47,9 +47,23 @@ class KitchenRepoImpl implements KitchenRepo {
   String? get _userId => supabaseClient.auth.currentUser?.id;
 
   @override
+  List<PantryItemModel>? get cachedPantryItemsSync {
+    final userId = _userId;
+    if (userId == null || _cachedPantryUserId != userId) return null;
+    return _cachedPantry;
+  }
+
+  @override
   Future<List<PantryItemModel>> getCachedPantryItems() async {
     final cached = await appDatabase.getAllCachedPantryItems();
-    return cached.map(_toModel).toList();
+    final models = cached.map(_toModel).toList();
+    final userId = _userId;
+    if (userId != null) {
+      _cachedPantryUserId = userId;
+      _cachedPantry = models;
+      _cachedPantryAt = DateTime.now();
+    }
+    return models;
   }
 
   @override
@@ -89,7 +103,11 @@ class KitchenRepoImpl implements KitchenRepo {
     // 1) If offline, read immediately from Drift (0ms, no Supabase warnings!)
     if (!await connectivityService.isConnected) {
       final cached = await appDatabase.getAllCachedPantryItems();
-      return Right(cached.map(_toModel).toList());
+      final models = cached.map(_toModel).toList();
+      _cachedPantryUserId = userId;
+      _cachedPantry = models;
+      _cachedPantryAt = DateTime.now();
+      return Right(models);
     }
 
     // 2) Push any pending offline edits to Supabase BEFORE pulling fresh data
@@ -119,7 +137,11 @@ class KitchenRepoImpl implements KitchenRepo {
     } catch (_) {
       final cached = await appDatabase.getAllCachedPantryItems();
       if (cached.isNotEmpty) {
-        return Right(cached.map(_toModel).toList());
+        final models = cached.map(_toModel).toList();
+        _cachedPantryUserId = userId;
+        _cachedPantry = models;
+        _cachedPantryAt = DateTime.now();
+        return Right(models);
       }
       return const Left(
         ErrorModel(errorMessage: 'تعذر تحميل مكونات المطبخ، حاول مرة أخرى.'),

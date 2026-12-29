@@ -80,7 +80,16 @@ class RecipeDetailsState {
 
   int get matchPercent {
     if (totalRequiredCount == 0) return 0;
-    return ((availableRequiredCount / totalRequiredCount) * 100).round();
+    double coverageSum = 0;
+    for (final ing in requiredIngredients) {
+      final needed = scaledQuantity(ing);
+      if (needed <= 0) {
+        coverageSum += 1.0;
+      } else {
+        coverageSum += (pantryQuantity(ing) / needed).clamp(0.0, 1.0);
+      }
+    }
+    return ((coverageSum / totalRequiredCount) * 100).round().clamp(0, 100);
   }
 
   int get missingCostEgp {

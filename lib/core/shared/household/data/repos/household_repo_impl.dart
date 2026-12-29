@@ -38,6 +38,13 @@ class HouseholdRepoImpl implements HouseholdRepo {
   Stream<HouseholdModel> get onHouseholdChanged =>
       _householdChangesController.stream;
 
+  @override
+  HouseholdModel? get cachedHousehold {
+    final userId = supabaseClient.auth.currentUser?.id;
+    if (userId == null || _cachedHouseholdUserId != userId) return null;
+    return _cachedHousehold;
+  }
+
   Future<HouseholdModel?> _readCachedHousehold(String userId) async {
     final row = await appDatabase.getCachedHousehold(userId);
     if (row == null) return null;
@@ -119,6 +126,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
     if (!await connectivityService.isConnected) {
       final cached = await _readCachedHousehold(userId);
       if (cached != null) {
+        _cachedHouseholdUserId = userId;
+        _cachedHousehold = cached;
+        _cachedHouseholdAt = DateTime.now();
         return Right(cached);
       }
       return const Left(
@@ -155,6 +165,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
     } catch (_) {
       final cached = await _readCachedHousehold(userId);
       if (cached != null) {
+        _cachedHouseholdUserId = userId;
+        _cachedHousehold = cached;
+        _cachedHouseholdAt = DateTime.now();
         return Right(cached);
       }
       return const Left(
