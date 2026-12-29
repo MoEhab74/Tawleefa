@@ -33,7 +33,10 @@ class PushNotificationService {
 
   bool _isInitialized = false;
   String? _currentToken;
+  StreamSubscription<String>? _tokenRefreshSub;
   StreamSubscription<AuthState>? _authSubscription;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onMessageOpenedSub;
 
   String get _platform {
     if (kIsWeb) return 'web';
@@ -58,7 +61,7 @@ class PushNotificationService {
 
     // 3. Re-sync automatically whenever Firebase refreshes the token
     // ignore: deprecated_member_use
-    _messaging.onTokenRefresh.listen((newToken) {
+    _tokenRefreshSub = _messaging.onTokenRefresh.listen((newToken) {
       _currentToken = newToken;
       debugPrint('🔄 FCM TOKEN REFRESHED: $newToken');
       unawaited(syncTokenToSupabase(token: newToken));
@@ -74,7 +77,7 @@ class PushNotificationService {
     });
 
     // 5. Foreground messages: OS does not auto-display them, so show via LocalNotificationService
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    _onMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       final notification = message.notification;
       if (notification == null) return;
 
@@ -87,7 +90,8 @@ class PushNotificationService {
     });
 
     // 6. Background tap: user tapped the notification while the app was in background
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+    _onMessageOpenedSub =
+        FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       final payload = message.data['payload'] as String?;
       NotificationNavigationHandler.handlePayload(payload);
     });
@@ -142,6 +146,9 @@ class PushNotificationService {
   }
 
   void dispose() {
+    _tokenRefreshSub?.cancel();
     _authSubscription?.cancel();
+    _onMessageSub?.cancel();
+    _onMessageOpenedSub?.cancel();
   }
 }

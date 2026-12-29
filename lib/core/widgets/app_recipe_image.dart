@@ -1,13 +1,29 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_shimmer.dart';
 
+/// Bounded disk cache manager so recipe photos never bloat app storage.
+class RecipeImageCacheManager {
+  RecipeImageCacheManager._();
+
+  static final CacheManager instance = CacheManager(
+    Config(
+      'tadbirrah_recipe_images_v1',
+      stalePeriod: const Duration(days: 7),
+      maxNrOfCacheObjects: 50,
+    ),
+  );
+}
+
 /// Displays a recipe's Supabase Storage photo with:
+/// - Bounded disk cache (max 50 photos, 7-day retention, <= 800px wide).
+/// - Bounded RAM decoding via [memCacheWidth] to keep memory usage low.
 /// - A warm themed shimmer loading state while downloading from network.
-/// - Graceful fallback to `assets/images/meal.png` (or [fallback]) when
+/// - Graceful fallback to `assets/images/meal.jpg` (or [fallback]) when
 ///   [imageUrl] is empty, missing (404), or fails to load.
 class AppRecipeImage extends StatelessWidget {
   const AppRecipeImage({
@@ -15,19 +31,22 @@ class AppRecipeImage extends StatelessWidget {
     required this.imageUrl,
     this.fit = BoxFit.cover,
     this.fallback,
+    this.memCacheWidth = 720,
   });
 
   final String? imageUrl;
   final BoxFit fit;
   final Widget? fallback;
+  final int memCacheWidth;
 
-  static const String _defaultAsset = 'assets/images/meal.png';
+  static const String _defaultAsset = 'assets/images/meal.jpg';
 
   Widget _buildDefault() {
     return fallback ??
         Image.asset(
           _defaultAsset,
           fit: fit,
+          cacheWidth: memCacheWidth,
         );
   }
 
@@ -63,8 +82,11 @@ class AppRecipeImage extends StatelessWidget {
 
     return CachedNetworkImage(
       imageUrl: trimmed,
+      cacheManager: RecipeImageCacheManager.instance,
+      memCacheWidth: memCacheWidth,
+      maxWidthDiskCache: 800,
       fit: fit,
-      fadeInDuration: const Duration(milliseconds: 240),
+      fadeInDuration: const Duration(milliseconds: 220),
       placeholder: (ctx, _) => _buildLoadingPlaceholder(ctx),
       errorWidget: (_, __, ___) => _buildDefault(),
     );

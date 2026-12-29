@@ -185,7 +185,7 @@ Future<void> setupGetIt() async {
   );
 
   getIt.registerLazySingleton<RecipeRecommendationEngine>(
-    () => RecipeRecommendationEngine(),
+    () => const RecipeRecommendationEngine(),
   );
 
   getIt.registerFactory<HomeCubit>(

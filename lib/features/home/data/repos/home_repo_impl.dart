@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tadbirrah/core/cache/cache_helper.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
@@ -8,7 +12,10 @@ import 'package:tadbirrah/features/home/data/services/recommendation/recommendat
 class HomeRepoImpl implements HomeRepo {
   final SupabaseClient supabaseClient;
 
-  static const _catalogCacheTtl = Duration(minutes: 10);
+  static const _recipesDiskCacheKey = 'recipes_catalog_json_v1';
+  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v1';
+  static const _diskCacheRefreshInterval = Duration(hours: 24);
+  static const _memoryCacheTtl = Duration(minutes: 10);
   static const _mealLogsCacheTtl = Duration(seconds: 5);
 
   List<RecipeModel>? _cachedRecipes;
@@ -24,16 +31,64 @@ class HomeRepoImpl implements HomeRepo {
 
   String? get _userId => supabaseClient.auth.currentUser?.id;
 
+  bool _isDiskCatalogStale() {
+    final lastMs = CacheHelper.getInt(key: _recipesLastSyncKey);
+    if (lastMs == null) return true;
+    final ageMs = DateTime.now().millisecondsSinceEpoch - lastMs;
+    return ageMs >= _diskCacheRefreshInterval.inMilliseconds;
+  }
+
+  List<RecipeModel>? _readRecipesFromDisk() {
+    final raw = CacheHelper.getString(key: _recipesDiskCacheKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map((e) => RecipeModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveRecipesToDisk(List<dynamic> rawResponse) async {
+    try {
+      await CacheHelper.saveData(
+        key: _recipesDiskCacheKey,
+        value: jsonEncode(rawResponse),
+      );
+      await CacheHelper.saveData(
+        key: _recipesLastSyncKey,
+        value: DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (_) {
+      // Non-fatal: in-memory cache still works
+    }
+  }
+
   @override
   Future<Either<ErrorModel, List<RecipeModel>>>
       getAllRecipesWithIngredients() async {
+    // 1. Warm in-memory cache (0ms)
     if (_cachedRecipes != null &&
         _recipesFetchedAt != null &&
-        DateTime.now().difference(_recipesFetchedAt!) < _catalogCacheTtl) {
+        DateTime.now().difference(_recipesFetchedAt!) < _memoryCacheTtl) {
       return Right(_cachedRecipes!);
     }
 
-    // Deduplicate simultaneous catalog queries (e.g. Home + Family at startup).
+    // 2. Persistent disk cache (~2ms, works offline too!).
+    //    If older than 24h, silently refresh in the background.
+    final diskRecipes = _readRecipesFromDisk();
+    if (diskRecipes != null && diskRecipes.isNotEmpty) {
+      _cachedRecipes = diskRecipes;
+      _recipesFetchedAt = DateTime.now();
+      if (_isDiskCatalogStale() && _inFlightRecipes == null) {
+        unawaited(_fetchAllRecipesWithIngredients());
+      }
+      return Right(diskRecipes);
+    }
+
+    // 3. Deduplicate simultaneous catalog queries (e.g. Home + Family at startup)
     if (_inFlightRecipes != null) {
       return _inFlightRecipes!;
     }
@@ -57,12 +112,14 @@ class HomeRepoImpl implements HomeRepo {
           .select('*, recipe_ingredients(*, ingredients(*))')
           .order('name_ar', ascending: true);
 
-      final recipes = (response as List<dynamic>)
+      final rawList = response as List<dynamic>;
+      final recipes = rawList
           .map((e) => RecipeModel.fromJson(e as Map<String, dynamic>))
           .toList();
 
       _cachedRecipes = recipes;
       _recipesFetchedAt = DateTime.now();
+      unawaited(_saveRecipesToDisk(rawList));
       return Right(recipes);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));

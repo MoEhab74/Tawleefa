@@ -248,17 +248,18 @@ class _RecipesCarousel extends StatefulWidget {
 
 class _RecipesCarouselState extends State<_RecipesCarousel> {
   late final PageController _pageController;
-  late int _currentIndex;
+  late final ValueNotifier<int> _currentIndexNotifier;
 
   int get _defaultPage => widget.suggestions.length >= 3 ? 1 : 0;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = _defaultPage;
+    final initial = _defaultPage;
+    _currentIndexNotifier = ValueNotifier<int>(initial);
     _pageController = PageController(
       viewportFraction: 0.82,
-      initialPage: _currentIndex,
+      initialPage: initial,
     );
   }
 
@@ -269,7 +270,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
     if (oldWidget.suggestions != widget.suggestions &&
         _pageController.hasClients) {
       final target = _defaultPage;
-      _currentIndex = target;
+      _currentIndexNotifier.value = target;
       _pageController.animateToPage(
         target,
         duration: const Duration(milliseconds: 300),
@@ -280,6 +281,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
 
   @override
   void dispose() {
+    _currentIndexNotifier.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -301,7 +303,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
           child: PageView.builder(
             controller: _pageController,
             itemCount: widget.suggestions.length,
-            onPageChanged: (index) => setState(() => _currentIndex = index),
+            onPageChanged: (index) => _currentIndexNotifier.value = index,
             itemBuilder: (context, index) {
               final item = widget.suggestions[index];
               final recipe = item.recipe;
@@ -309,30 +311,33 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
 
               return AnimatedBuilder(
                 animation: _pageController,
-                child: RecipeOpenContainer(
-                  recipe: recipe,
-                  initialIsFavorite: isFav,
-                  closedBuilder: (openContainer) => RecipeSuggestionCard(
-                    title: recipe.nameAr,
-                    matchPercent: item.matchPercent,
-                    totalMinutes: recipe.totalTimeMin,
-                    availableCount: item.availableCount,
-                    totalIngredientsCount: item.totalRequiredCount,
-                    missingCostEgp: item.missingCostEgp,
-                    imageUrl: recipe.imageUrl,
-                    rescuedIngredientNames: item.rescuedIngredientNames,
-                    reasons: item.reasons,
-                    isFavorite: isFav,
-                    onFavoriteTap: () => widget.onFavoriteTap(recipe.id),
-                    onSkipTap: () => widget.onSkipTap(recipe),
-                    onViewRecipeTap: openContainer,
+                child: RepaintBoundary(
+                  child: RecipeOpenContainer(
+                    recipe: recipe,
+                    initialIsFavorite: isFav,
+                    closedBuilder: (openContainer) => RecipeSuggestionCard(
+                      title: recipe.nameAr,
+                      matchPercent: item.matchPercent,
+                      totalMinutes: recipe.totalTimeMin,
+                      availableCount: item.availableCount,
+                      totalIngredientsCount: item.totalRequiredCount,
+                      missingCostEgp: item.missingCostEgp,
+                      imageUrl: recipe.imageUrl,
+                      rescuedIngredientNames: item.rescuedIngredientNames,
+                      reasons: item.reasons,
+                      isFavorite: isFav,
+                      onFavoriteTap: () => widget.onFavoriteTap(recipe.id),
+                      onSkipTap: () => widget.onSkipTap(recipe),
+                      onViewRecipeTap: openContainer,
+                    ),
                   ),
                 ),
                 builder: (context, child) {
                   final page = _pageController.hasClients &&
                           _pageController.position.haveDimensions
-                      ? (_pageController.page ?? _currentIndex.toDouble())
-                      : _currentIndex.toDouble();
+                      ? (_pageController.page ??
+                          _currentIndexNotifier.value.toDouble())
+                      : _currentIndexNotifier.value.toDouble();
                   final distance = (page - index).abs().clamp(0.0, 1.0);
                   final scale = 1.0 - (distance * 0.10);
                   final opacity = 1.0 - (distance * 0.22);
@@ -368,24 +373,29 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
         ),
         if (widget.suggestions.length > 1) ...[
           const AppSizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(widget.suggestions.length, (index) {
-              final isActive = index == _currentIndex;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                margin: EdgeInsets.symmetric(horizontal: 3.w),
-                width: isActive ? 20.w : 7.w,
-                height: 7.h,
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.primary
-                      : AppColors.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(100.r),
-                ),
+          ValueListenableBuilder<int>(
+            valueListenable: _currentIndexNotifier,
+            builder: (context, currentIndex, _) {
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(widget.suggestions.length, (index) {
+                  final isActive = index == currentIndex;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    margin: EdgeInsets.symmetric(horizontal: 3.w),
+                    width: isActive ? 20.w : 7.w,
+                    height: 7.h,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? AppColors.primary
+                          : AppColors.outlineVariant.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(100.r),
+                    ),
+                  );
+                }),
               );
-            }),
+            },
           ),
         ],
       ],

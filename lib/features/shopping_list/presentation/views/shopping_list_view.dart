@@ -41,99 +41,116 @@ class ShoppingListView extends StatelessWidget {
           backgroundColor: context.scaffoldBg,
           body: SafeArea(
             bottom: false,
-            child: SingleChildScrollView(
-              padding: EdgeInsetsDirectional.fromSTEB(16.w, 12.h, 16.w, 28.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Calm Top Bar
-                  Row(
-                    children: [
-                      Material(
-                        color: context.cardBg,
-                        shape: CircleBorder(
-                          side: BorderSide(color: context.cardBorder),
-                        ),
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).maybePop(),
-                          customBorder: const CircleBorder(),
-                          child: SizedBox(
-                            width: 38.w,
-                            height: 38.w,
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 16.sp,
-                              color: context.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const AppSizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    16.w,
+                    12.h,
+                    16.w,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 1. Calm Top Bar
+                        Row(
                           children: [
-                            Text(
-                              LocaleKeys.shoppingTitle.tr(),
-                              style: AppTextStyles.semiBold20.copyWith(
-                                color: context.textPrimary,
-                                fontWeight: FontWeight.w700,
+                            Material(
+                              color: context.cardBg,
+                              shape: CircleBorder(
+                                side: BorderSide(color: context.cardBorder),
+                              ),
+                              child: InkWell(
+                                onTap: () => Navigator.of(context).maybePop(),
+                                customBorder: const CircleBorder(),
+                                child: SizedBox(
+                                  width: 38.w,
+                                  height: 38.w,
+                                  child: Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    size: 16.sp,
+                                    color: context.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
-                            Text(
-                              LocaleKeys.shoppingSubtitle.tr(),
-                              style: AppTextStyles.regular12.copyWith(
-                                color: context.textSecondary,
+                            const AppSizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    LocaleKeys.shoppingTitle.tr(),
+                                    style: AppTextStyles.semiBold20.copyWith(
+                                      color: context.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    LocaleKeys.shoppingSubtitle.tr(),
+                                    style: AppTextStyles.regular12.copyWith(
+                                      color: context.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                            if (state.totalCount > 0)
+                              Container(
+                                padding: EdgeInsetsDirectional.symmetric(
+                                  horizontal: 11.w,
+                                  vertical: 5.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: context.oliveBadgeBg,
+                                  borderRadius: BorderRadius.circular(100.r),
+                                ),
+                                child: Text(
+                                  LocaleKeys.shoppingCountBadge.tr(
+                                    namedArgs: {'count': '${state.totalCount}'},
+                                  ),
+                                  style: AppTextStyles.semiBold12.copyWith(
+                                    color: context.oliveBadgeText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
-                      ),
-                      if (state.totalCount > 0)
-                        Container(
-                          padding: EdgeInsetsDirectional.symmetric(
-                            horizontal: 11.w,
-                            vertical: 5.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.oliveBadgeBg,
-                            borderRadius: BorderRadius.circular(100.r),
-                          ),
-                          child: Text(
-                            LocaleKeys.shoppingCountBadge.tr(
-                              namedArgs: {'count': '${state.totalCount}'},
-                            ),
-                            style: AppTextStyles.semiBold12.copyWith(
-                              color: context.oliveBadgeText,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14.h),
+                          child: Divider(
+                            height: 1,
+                            color: context.subtleDivider,
                           ),
                         ),
-                    ],
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14.h),
-                    child: Divider(height: 1, color: context.subtleDivider),
-                  ),
 
-                  // 2. Empty State OR Summary + Checklist
-                  if (state.items.isEmpty)
-                    ShoppingEmptyState(
-                      onExploreTap: () {
-                        Navigator.of(context).popUntil((r) => r.isFirst);
-                        context.go(AppRoutes.home);
-                      },
-                    )
-                  else ...[
-                    ShoppingCostSummaryCard(
-                      remainingCostEgp: state.remainingCostEgp,
-                      checkedCount: state.checkedCount,
-                      totalCount: state.totalCount,
+                        // 2. Empty State OR Summary Card
+                        if (state.items.isEmpty)
+                          ShoppingEmptyState(
+                            onExploreTap: () {
+                              Navigator.of(context).popUntil((r) => r.isFirst);
+                              context.go(AppRoutes.home);
+                            },
+                          )
+                        else ...[
+                          ShoppingCostSummaryCard(
+                            remainingCostEgp: state.remainingCostEgp,
+                            checkedCount: state.checkedCount,
+                            totalCount: state.totalCount,
+                          ),
+                          const AppSizedBox(height: 16),
+                        ],
+                      ],
                     ),
-                    const AppSizedBox(height: 16),
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
+                  ),
+                ),
+                if (state.items.isNotEmpty)
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.symmetric(horizontal: 16.w),
+                    sliver: SliverList.separated(
                       itemCount: state.items.length,
                       separatorBuilder: (_, __) =>
                           const AppSizedBox(height: 10),
@@ -146,9 +163,9 @@ class ShoppingListView extends StatelessWidget {
                         );
                       },
                     ),
-                  ],
-                ],
-              ),
+                  ),
+                SliverToBoxAdapter(child: SizedBox(height: 28.h)),
+              ],
             ),
           ),
 

@@ -25,8 +25,9 @@ class FavoritesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final _ = context.locale;
     final cubit = context.read<FavoritesCubit>();
-    final householdName =
-        context.watch<HouseholdCubit>().state.household?.name;
+    final householdName = context.select(
+      (HouseholdCubit c) => c.state.household?.name,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -47,59 +48,75 @@ class FavoritesView extends StatelessWidget {
 
             return RefreshIndicator(
               onRefresh: cubit.loadFavorites,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding:
-                    EdgeInsetsDirectional.fromSTEB(16.w, 14.h, 16.w, 120.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FavoritesHeaderSection(
-                      familyName: familyName,
-                      totalCount: state.totalCount,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      16.w,
+                      14.h,
+                      16.w,
+                      0,
                     ),
-                    const AppSizedBox(height: 16),
-
-                    if (state.status == FavoritesStatus.loading &&
-                        state.favorites.isEmpty)
-                      const Column(
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          RecipeCardSkeleton(imageHeight: 165),
-                          AppSizedBox(height: 14),
-                          RecipeCardSkeleton(imageHeight: 165),
+                          FavoritesHeaderSection(
+                            familyName: familyName,
+                            totalCount: state.totalCount,
+                          ),
+                          const AppSizedBox(height: 16),
+                          if (state.status == FavoritesStatus.loading &&
+                              state.favorites.isEmpty)
+                            const Column(
+                              children: [
+                                RecipeCardSkeleton(imageHeight: 165),
+                                AppSizedBox(height: 14),
+                                RecipeCardSkeleton(imageHeight: 165),
+                              ],
+                            )
+                          else if (state.status == FavoritesStatus.failure &&
+                              state.favorites.isEmpty)
+                            AppOfflineWidget(
+                              subtitle:
+                                  LocaleKeys.favoritesOfflineSubtitle.tr(),
+                              onRetry: cubit.loadFavorites,
+                              secondaryActionLabel:
+                                  LocaleKeys.familyOpenKitchenOffline.tr(),
+                              onSecondaryAction: () =>
+                                  context.go(AppRoutes.kitchen),
+                            )
+                          else if (state.favorites.isEmpty)
+                            FavoritesEmptyState(
+                              onExploreTap: () => context.go(AppRoutes.home),
+                            )
+                          else ...[
+                            FavoritesReadinessCard(
+                              readyCount: state.readyToCookCount,
+                              totalCount: state.totalCount,
+                              readinessPercent: state.readinessPercent,
+                            ),
+                            if (state.categoryCounts.length > 1) ...[
+                              const AppSizedBox(height: 14),
+                              FavoritesCategoryFilterBar(
+                                categoryCounts: state.categoryCounts,
+                                selectedCategory: state.selectedCategory,
+                                onSelected: cubit.selectCategory,
+                              ),
+                            ],
+                            const AppSizedBox(height: 16),
+                          ],
                         ],
-                      )
-                    else if (state.status == FavoritesStatus.failure &&
-                        state.favorites.isEmpty)
-                      AppOfflineWidget(
-                        subtitle: LocaleKeys.favoritesOfflineSubtitle.tr(),
-                        onRetry: cubit.loadFavorites,
-                        secondaryActionLabel:
-                            LocaleKeys.familyOpenKitchenOffline.tr(),
-                        onSecondaryAction: () => context.go(AppRoutes.kitchen),
-                      )
-                    else if (state.favorites.isEmpty)
-                      FavoritesEmptyState(
-                        onExploreTap: () => context.go(AppRoutes.home),
-                      )
-                    else ...[
-                      FavoritesReadinessCard(
-                        readyCount: state.readyToCookCount,
-                        totalCount: state.totalCount,
-                        readinessPercent: state.readinessPercent,
                       ),
-                      if (state.categoryCounts.length > 1) ...[
-                        const AppSizedBox(height: 14),
-                        FavoritesCategoryFilterBar(
-                          categoryCounts: state.categoryCounts,
-                          selectedCategory: state.selectedCategory,
-                          onSelected: cubit.selectCategory,
-                        ),
-                      ],
-                      const AppSizedBox(height: 16),
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
+                    ),
+                  ),
+                  if (state.favorites.isNotEmpty && items.isNotEmpty)
+                    SliverPadding(
+                      padding: EdgeInsetsDirectional.symmetric(
+                        horizontal: 16.w,
+                      ),
+                      sliver: SliverList.separated(
                         itemCount: items.length,
                         separatorBuilder: (_, __) =>
                             const AppSizedBox(height: 14),
@@ -128,9 +145,9 @@ class FavoritesView extends StatelessWidget {
                           );
                         },
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                  SliverToBoxAdapter(child: SizedBox(height: 120.h)),
+                ],
               ),
             );
           },

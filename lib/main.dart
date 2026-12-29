@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -26,68 +28,73 @@ import 'core/utils/app_strings.dart';
 
 void main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
-  await EasyLocalization.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
-  // Initialize Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  // Set up Firebase Messaging background handler
+  // 1. Run independent core initializations in parallel for fast cold start
+  await Future.wait([
+    EasyLocalization.ensureInitialized(),
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    CacheHelper.init(),
+    dotenv.load(fileName: '.env'),
+  ]);
+
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  // Initialize SharedPreferences CacheHelper
-  await CacheHelper.init();
-
-  // Setup Dependency Injection (GetIt)
+  // 2. Register DI container
   await setupGetIt();
 
-  // Initialize Local Notification Service
-  await getIt<LocalNotificationService>().init();
+  // 3. Initialize Supabase & LocalNotificationService in parallel
+  await Future.wait([
+    Supabase.initialize(
+      url: ApiEndpoints.supabaseUrl,
+      publishableKey:
+          ApiKeys.supabasePublishableKey ?? 'YOUR_SUPABASE_PUBLISHABLE_KEY',
+    ),
+    getIt<LocalNotificationService>().init(),
+  ]);
 
-  // Initialize .env
-  await dotenv.load(fileName: ".env");
+  // 4. Determine initial route (all local SharedPreferences reads, ~1ms)
+  final initialLocation = await _getInitialLocation();
+  AppRouter.init(initialLocation);
 
-  // Initalize Supabase through get_it service
-  await Supabase.initialize(
-    url: ApiEndpoints.supabaseUrl,
-    publishableKey:
-        ApiKeys.supabasePublishableKey ?? 'YOUR_SUPABASE_PUBLISHABLE_KEY',
+  // Wire notification tap handling before rendering the UI
+  final localNotifications = getIt<LocalNotificationService>();
+  localNotifications.onNotificationTap =
+      NotificationNavigationHandler.handlePayload;
+
+  // 5. Render the UI immediately — never block Splash on FCM/Supabase RPC calls
+  FlutterNativeSplash.remove();
+  runApp(
+    EasyLocalization(
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      startLocale: const Locale('ar'),
+      path: 'assets/localization',
+      fallbackLocale: const Locale('ar'),
+      saveLocale: true,
+      child: const TadbirrahApp(),
+    ),
   );
 
-  // Initialize Push Notification Service after Supabase so token sync works immediately
+  // 6. Defer non-blocking background services & launch-payload routing
+  unawaited(_initBackgroundServices(initialLocation));
+}
+
+Future<void> _initBackgroundServices(String initialLocation) async {
+  getIt<SyncService>().startListening();
+
   try {
     await getIt<PushNotificationService>().init();
   } catch (e) {
     debugPrint('PushNotificationService init skipped: $e');
   }
 
-  // Start offline-to-online sync listener
-  getIt<SyncService>().startListening();
-  // Determine the initial route based on onboarding, auth, and household setup status
-  final initialLocation = await _getInitialLocation();
-  AppRouter.init(initialLocation);
+  if (initialLocation != AppRoutes.home) return;
 
-  // Wire notification tap handling (Foreground + Background) after AppRouter init
-  final localNotifications = getIt<LocalNotificationService>();
-  localNotifications.onNotificationTap =
-      NotificationNavigationHandler.handlePayload;
+  final initialPayload =
+      await getIt<LocalNotificationService>().getInitialPayload() ??
+          await getIt<PushNotificationService>().getInitialPayload();
 
-  // Handle app launch from a notification while terminated
-  final initialPayload = await localNotifications.getInitialPayload() ??
-      await getIt<PushNotificationService>().getInitialPayload();
-
-  // Remove the splash screen after initialization
-  FlutterNativeSplash.remove();
-  runApp(EasyLocalization(
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      startLocale: const Locale('ar'),
-      path: 'assets/localization',
-      fallbackLocale: const Locale('ar'),
-      saveLocale: true,
-      child: const TadbirrahApp()));
-
-  if (initialPayload != null && initialLocation == AppRoutes.home) {
+  if (initialPayload != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationNavigationHandler.handlePayload(initialPayload);
     });

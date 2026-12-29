@@ -97,6 +97,7 @@ class NotificationSchedulerService {
   /// When true, the user explicitly edited their reminder time today, so we
   /// still fire today's reminder if the new time is still ahead of now.
   bool _allowTodayAfterCustomTime = false;
+  String? _lastScheduledSignature;
 
   // Last known sync inputs so manual dismiss/cooking can immediately reschedule.
   HouseholdModel? _lastHousehold;
@@ -199,6 +200,7 @@ class NotificationSchedulerService {
   /// reminder still triggers if the newly chosen time is in the future today.
   void allowReminderToday() {
     _allowTodayAfterCustomTime = true;
+    _lastScheduledSignature = null;
   }
 
   /// Dismisses a single expiry alert from NotificationsView & cancels its OS alerts.
@@ -328,11 +330,32 @@ class NotificationSchedulerService {
 
     // 2. لو المستخدم قافل الإشعارات، نلغي كل المجدول ونقف
     if (!household.notificationsEnabled) {
-      await _localNotifications.cancelAll();
+      if (_lastScheduledSignature != 'disabled') {
+        _lastScheduledSignature = 'disabled';
+        await _localNotifications.cancelAll();
+      }
       return;
     }
 
-    // 3. نمسح الجدول القديم عشان ميبقاش فيه إشعارات لمكونات اتمسحت أو وقت قديم
+    // 3. نحسب بصمة سريعة للجدول — لو ماتغيرش من آخر مرة نتخطى cancelAll + 57 نداء للنظام!
+    final cookedTodayFlag = cookedTodayName != null && !_allowTodayAfterCustomTime;
+    final topPicksSig = freshPool
+        .take(_daysToSchedule)
+        .map((r) => '${r.recipe.id}:${r.missingCostEgp}')
+        .join(',');
+    final expirySig = urgentItems
+        .take(25)
+        .map((i) => _alertKey(i))
+        .join(',');
+    final scheduleSignature =
+        '${_todayIso()}|${household.reminderTime}|$cookedTodayFlag|$topPicksSig|$expirySig';
+
+    if (scheduleSignature == _lastScheduledSignature) {
+      return;
+    }
+    _lastScheduledSignature = scheduleSignature;
+
+    // 4. نمسح الجدول القديم عشان ميبقاش فيه إشعارات لمكونات اتمسحت أو وقت قديم
     await _localNotifications.cancelAll();
 
     // 4. نجدول تذكير الغدا للـ 7 أيام الجاية (لو طبخ النهارده وما غيّرش الوقت نبدأ من بكرة)
@@ -358,6 +381,7 @@ class NotificationSchedulerService {
     _lastAllRecipes = const [];
     _lastPantryItems = const [];
     _lastRecentMealIds = const {};
+    _lastScheduledSignature = null;
     alertsCountNotifier.value = 0;
     snapshotNotifier.value = const NotificationCenterSnapshot.empty();
     await CacheHelper.removeData(key: _dismissedKeysPref);

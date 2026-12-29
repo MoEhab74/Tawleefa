@@ -78,7 +78,7 @@ class FavoritesEmptyState extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12.r),
                           child: Image.asset(
-                            'assets/images/meal.png',
+                            'assets/images/meal.jpg',
                             height: 68.h,
                             width: double.infinity,
                             fit: BoxFit.cover,

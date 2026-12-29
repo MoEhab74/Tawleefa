@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/data/latest_10y.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 class LocalNotificationService {
@@ -10,6 +10,7 @@ class LocalNotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _isInitialized = false;
+  bool? _cachedCanScheduleExact;
 
   // Callback  when a notification is tapped (Will be linked with GoRouter)
   void Function(String? payload)? onNotificationTap;
@@ -144,12 +145,14 @@ class LocalNotificationService {
 
     var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _flutterLocalNotificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      final canExact =
-          await androidPlugin?.canScheduleExactNotifications() ?? false;
-      if (canExact) {
+      if (_cachedCanScheduleExact == null) {
+        final androidPlugin = _flutterLocalNotificationsPlugin
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        _cachedCanScheduleExact =
+            await androidPlugin?.canScheduleExactNotifications() ?? false;
+      }
+      if (_cachedCanScheduleExact == true) {
         scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
       }
     }

@@ -15,8 +15,8 @@ class Assets {
   static const String assetsImagesAppLogoLight = "assets/images/app_logo_light.png";
 
   /// Assets for assetsImagesMeal
-  /// assets/images/meal.png
-  static const String assetsImagesMeal = "assets/images/meal.png";
+  /// assets/images/meal.jpg
+  static const String assetsImagesMeal = "assets/images/meal.jpg";
 
   /// Assets for assetsImagesOnboardingHero
   /// assets/images/onboarding_hero.jpg

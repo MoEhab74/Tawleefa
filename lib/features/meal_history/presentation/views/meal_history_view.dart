@@ -42,161 +42,181 @@ class MealHistoryView extends StatelessWidget {
             bottom: false,
             child: RefreshIndicator(
               onRefresh: cubit.loadMealHistory,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsetsDirectional.fromSTEB(16.w, 12.h, 16.w, 32.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 1. Calm Top Bar
-                    Row(
-                      children: [
-                        Material(
-                          color: context.cardBg,
-                          shape: CircleBorder(
-                            side: BorderSide(color: context.cardBorder),
-                          ),
-                          child: InkWell(
-                            onTap: () => Navigator.of(context).maybePop(),
-                            customBorder: const CircleBorder(),
-                            child: SizedBox(
-                              width: 38.w,
-                              height: 38.w,
-                              child: Icon(
-                                Icons.arrow_back_ios_new_rounded,
-                                size: 16.sp,
-                                color: context.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const AppSizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      16.w,
+                      12.h,
+                      16.w,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Calm Top Bar
+                          Row(
                             children: [
-                              Text(
-                                LocaleKeys.mealHistoryTitle.tr(),
-                                style: AppTextStyles.semiBold20.copyWith(
-                                  color: context.textPrimary,
-                                  fontWeight: FontWeight.w700,
+                              Material(
+                                color: context.cardBg,
+                                shape: CircleBorder(
+                                  side: BorderSide(color: context.cardBorder),
+                                ),
+                                child: InkWell(
+                                  onTap: () => Navigator.of(context).maybePop(),
+                                  customBorder: const CircleBorder(),
+                                  child: SizedBox(
+                                    width: 38.w,
+                                    height: 38.w,
+                                    child: Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                      size: 16.sp,
+                                      color: context.textPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              Text(
-                                LocaleKeys.mealHistorySubtitle.tr(),
-                                style: AppTextStyles.regular12.copyWith(
-                                  color: context.textSecondary,
+                              const AppSizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      LocaleKeys.mealHistoryTitle.tr(),
+                                      style: AppTextStyles.semiBold20.copyWith(
+                                        color: context.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      LocaleKeys.mealHistorySubtitle.tr(),
+                                      style: AppTextStyles.regular12.copyWith(
+                                        color: context.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: EdgeInsetsDirectional.symmetric(
+                                  horizontal: 11.w,
+                                  vertical: 5.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: context.oliveBadgeBg,
+                                  borderRadius: BorderRadius.circular(100.r),
+                                ),
+                                child: Text(
+                                  LocaleKeys.mealHistoryLast7Days.tr(),
+                                  style: AppTextStyles.semiBold12.copyWith(
+                                    color: context.oliveBadgeText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        Container(
-                          padding: EdgeInsetsDirectional.symmetric(
-                            horizontal: 11.w,
-                            vertical: 5.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.oliveBadgeBg,
-                            borderRadius: BorderRadius.circular(100.r),
-                          ),
-                          child: Text(
-                            LocaleKeys.mealHistoryLast7Days.tr(),
-                            style: AppTextStyles.semiBold12.copyWith(
-                              color: context.oliveBadgeText,
-                              fontWeight: FontWeight.w700,
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14.h),
+                            child: Divider(
+                              height: 1,
+                              color: context.subtleDivider,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14.h),
-                      child: Divider(height: 1, color: context.subtleDivider),
-                    ),
 
-                    // 2. Body States
-                    if (state.status == MealHistoryStatus.loading &&
-                        state.logs.isEmpty)
-                      const KitchenListSkeleton()
-                    else if (state.status == MealHistoryStatus.failure &&
-                        state.logs.isEmpty)
-                      AppOfflineWidget(
-                        subtitle: LocaleKeys.mealHistoryOfflineSubtitle.tr(),
-                        onRetry: cubit.loadMealHistory,
-                      )
-                    else if (state.logs.isEmpty)
-                      MealHistoryEmptyState(
-                        onExploreTap: () {
-                          Navigator.of(context).popUntil((r) => r.isFirst);
-                          context.go(AppRoutes.home);
-                        },
-                      )
-                    else ...[
-                      // Weekly Budget Summary Card
-                      MealBudgetSummaryCard(
-                        weeklyTotalSpentEgp: state.weeklyTotalSpentEgp,
-                        averageMealCostEgp: state.averageMealCostEgp,
-                        compliancePercent: state.budgetCompliancePercent,
-                        isWithinBudget: state.isWithinBudget,
-                      ),
-                      const AppSizedBox(height: 14),
+                          // 2. Body States
+                          if (state.status == MealHistoryStatus.loading &&
+                              state.logs.isEmpty)
+                            const KitchenListSkeleton()
+                          else if (state.status == MealHistoryStatus.failure &&
+                              state.logs.isEmpty)
+                            AppOfflineWidget(
+                              subtitle:
+                                  LocaleKeys.mealHistoryOfflineSubtitle.tr(),
+                              onRetry: cubit.loadMealHistory,
+                            )
+                          else if (state.logs.isEmpty)
+                            MealHistoryEmptyState(
+                              onExploreTap: () {
+                                Navigator.of(context)
+                                    .popUntil((r) => r.isFirst);
+                                context.go(AppRoutes.home);
+                              },
+                            )
+                          else ...[
+                            // Weekly Budget Summary Card
+                            MealBudgetSummaryCard(
+                              weeklyTotalSpentEgp: state.weeklyTotalSpentEgp,
+                              averageMealCostEgp: state.averageMealCostEgp,
+                              compliancePercent: state.budgetCompliancePercent,
+                              isWithinBudget: state.isWithinBudget,
+                            ),
+                            const AppSizedBox(height: 14),
 
-                      // Smart Insight Strip
-                      Container(
-                        padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: 14.w,
-                          vertical: 11.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.softSurface,
-                          borderRadius: BorderRadius.circular(16.r),
-                          border: Border.all(color: context.cardBorder),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                            // Smart Insight Strip
                             Container(
-                              width: 8.w,
-                              height: 8.w,
-                              margin: EdgeInsetsDirectional.only(top: 5.h),
-                              decoration: const BoxDecoration(
-                                color: AppColors.tertiary,
-                                shape: BoxShape.circle,
+                              padding: EdgeInsetsDirectional.symmetric(
+                                horizontal: 14.w,
+                                vertical: 11.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: context.softSurface,
+                                borderRadius: BorderRadius.circular(16.r),
+                                border: Border.all(color: context.cardBorder),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 8.w,
+                                    height: 8.w,
+                                    margin:
+                                        EdgeInsetsDirectional.only(top: 5.h),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.tertiary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const AppSizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      LocaleKeys.mealHistorySmartInsight.tr(),
+                                      style: AppTextStyles.regular12.copyWith(
+                                        color: context.textSecondary,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const AppSizedBox(width: 10),
-                            Expanded(
+                            const AppSizedBox(height: 18),
+
+                            // Section Header
+                            Padding(
+                              padding: EdgeInsetsDirectional.only(start: 4.w),
                               child: Text(
-                                LocaleKeys.mealHistorySmartInsight.tr(),
-                                style: AppTextStyles.regular12.copyWith(
+                                LocaleKeys.mealHistoryLoggedMealsHeader.tr(),
+                                style: AppTextStyles.semiBold14.copyWith(
                                   color: context.textSecondary,
-                                  height: 1.45,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
+                            const AppSizedBox(height: 10),
                           ],
-                        ),
+                        ],
                       ),
-                      const AppSizedBox(height: 18),
-
-                      // Section Header
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(start: 4.w),
-                        child: Text(
-                          LocaleKeys.mealHistoryLoggedMealsHeader.tr(),
-                          style: AppTextStyles.semiBold14.copyWith(
-                            color: context.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                    ),
+                  ),
+                  if (state.logs.isNotEmpty)
+                    SliverPadding(
+                      padding: EdgeInsetsDirectional.symmetric(
+                        horizontal: 16.w,
                       ),
-                      const AppSizedBox(height: 10),
-
-                      // Logged Meals Timeline
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
+                      sliver: SliverList.separated(
                         itemCount: state.logs.length,
                         separatorBuilder: (_, __) =>
                             const AppSizedBox(height: 10),
@@ -215,9 +235,9 @@ class MealHistoryView extends StatelessWidget {
                           );
                         },
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                  SliverToBoxAdapter(child: SizedBox(height: 32.h)),
+                ],
               ),
             ),
           ),

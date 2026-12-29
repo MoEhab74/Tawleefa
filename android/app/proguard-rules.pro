@@ -1,0 +1,26 @@
+# Flutter wrapper & engine
+-keep class io.flutter.app.** { *; }
+-keep class io.flutter.plugin.** { *; }
+-keep class io.flutter.util.** { *; }
+-keep class io.flutter.view.** { *; }
+-keep class io.flutter.** { *; }
+-keep class io.flutter.plugins.** { *; }
+
+# flutter_local_notifications (Gson serialization for scheduled notifications)
+-keep class com.dexterous.** { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+
+# SQLite / Drift native JNI
+-keep class org.sqlite.** { *; }
+-keep class io.simolus.sqlite3.** { *; }
+
+# Google Sign-In & Play Services
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+
+# Suppress harmless warnings from optional transitive references
+-dontwarn org.joda.time.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**

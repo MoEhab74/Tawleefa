@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
 import 'package:tadbirrah/features/favorites/data/repos/favorites_repo.dart';
+import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
 import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
@@ -82,7 +83,16 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   void _onFavoriteChanged(FavoriteChangeEvent event) {
     if (isClosed) return;
     if (event.isFavorite) {
-      loadFavorites(showLoading: false);
+      final alreadyPresent =
+          state.favorites.any((item) => item.recipe.id == event.recipeId);
+      if (alreadyPresent) return;
+
+      final addedRecipe = event.recipe;
+      if (addedRecipe != null) {
+        _insertFavoriteLocally(addedRecipe);
+      } else {
+        loadFavorites(showLoading: false);
+      }
     } else {
       final updated = state.favorites
           .where((item) => item.recipe.id != event.recipeId)
@@ -96,6 +106,24 @@ class FavoritesCubit extends Cubit<FavoritesState> {
         ),
       );
     }
+  }
+
+  /// Inserts a newly favorited recipe locally in 0ms without firing 4 network queries.
+  Future<void> _insertFavoriteLocally(RecipeModel recipe) async {
+    final pantryItems = kitchenRepo.cachedPantryItemsSync ??
+        await kitchenRepo.getCachedPantryItems();
+    if (isClosed) return;
+    final household = state.household ??
+        householdRepo.cachedHousehold ??
+        const HouseholdModel(id: '');
+    final evaluated = recommendationEngine.evaluateRecipes(
+      recipes: [recipe],
+      household: household,
+      pantryItems: pantryItems,
+    );
+    if (evaluated.isEmpty) return;
+    if (state.favorites.any((item) => item.recipe.id == recipe.id)) return;
+    emit(state.copyWith(favorites: [evaluated.first, ...state.favorites]));
   }
 
   Future<void> loadFavorites({bool showLoading = true}) async {

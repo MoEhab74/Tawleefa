@@ -11,6 +11,12 @@ class KitchenState {
   final String selectedCategory;
   final String? errorMessage;
 
+  /// Precomputed filtered & urgency-sorted list (avoids O(N log N) work in build).
+  final List<PantryItemModel> filteredItems;
+
+  /// Precomputed category counts for filter chips.
+  final Map<String, int> categoryCounts;
+
   const KitchenState({
     this.status = KitchenStatus.initial,
     this.isSubmitting = false,
@@ -19,13 +25,19 @@ class KitchenState {
     this.searchQuery = '',
     this.selectedCategory = 'الكل',
     this.errorMessage,
+    this.filteredItems = const [],
+    this.categoryCounts = const {'الكل': 0},
   });
 
-  /// 1) Filtered list based on selected category & search query,
-  ///    with expired and expiring-soon items surfaced at the top.
-  List<PantryItemModel> get filteredItems {
+  static List<PantryItemModel> _computeFilteredItems({
+    required List<PantryItemModel> items,
+    required String searchQuery,
+    required String selectedCategory,
+  }) {
+    if (items.isEmpty) return const [];
     final query = normalizeArabic(searchQuery);
-    final filtered = pantryItems.where((item) {
+    final now = DateTime.now();
+    final filtered = items.where((item) {
       final matchesCategory =
           selectedCategory == 'الكل' || item.category == selectedCategory;
       final matchesSearch = query.isEmpty ||
@@ -36,7 +48,7 @@ class KitchenState {
     }).toList();
 
     int urgencyRank(PantryItemModel item) {
-      final days = item.daysUntilExpiry();
+      final days = item.daysUntilExpiry(now);
       if (days == null || days > 3) return 1000;
       return days; // expired (<0) first, then today (0), 1, 2, 3
     }
@@ -45,10 +57,9 @@ class KitchenState {
     return filtered;
   }
 
-  /// 2) Counts for category filter chips
-  Map<String, int> get categoryCounts {
-    final counts = <String, int>{'الكل': pantryItems.length};
-    for (final item in pantryItems) {
+  static Map<String, int> _computeCategoryCounts(List<PantryItemModel> items) {
+    final counts = <String, int>{'الكل': items.length};
+    for (final item in items) {
       counts[item.category] = (counts[item.category] ?? 0) + 1;
     }
     return counts;
@@ -71,14 +82,32 @@ class KitchenState {
     String? selectedCategory,
     String? errorMessage,
   }) {
+    final nextItems = pantryItems ?? this.pantryItems;
+    final nextQuery = searchQuery ?? this.searchQuery;
+    final nextCategory = selectedCategory ?? this.selectedCategory;
+
+    final itemsChanged = !identical(nextItems, this.pantryItems);
+    final filterInputsChanged = itemsChanged ||
+        nextQuery != this.searchQuery ||
+        nextCategory != this.selectedCategory;
+
     return KitchenState(
       status: status ?? this.status,
       isSubmitting: isSubmitting ?? this.isSubmitting,
-      pantryItems: pantryItems ?? this.pantryItems,
+      pantryItems: nextItems,
       catalogIngredients: catalogIngredients ?? this.catalogIngredients,
-      searchQuery: searchQuery ?? this.searchQuery,
-      selectedCategory: selectedCategory ?? this.selectedCategory,
+      searchQuery: nextQuery,
+      selectedCategory: nextCategory,
       errorMessage: errorMessage,
+      filteredItems: filterInputsChanged
+          ? _computeFilteredItems(
+              items: nextItems,
+              searchQuery: nextQuery,
+              selectedCategory: nextCategory,
+            )
+          : filteredItems,
+      categoryCounts:
+          itemsChanged ? _computeCategoryCounts(nextItems) : categoryCounts,
     );
   }
 }

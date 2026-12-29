@@ -205,6 +205,7 @@ class FavoritesRepoImpl implements FavoritesRepo {
     _changesController.add((
       recipeId: recipeId,
       isFavorite: !isCurrentlyFavorite,
+      recipe: recipe,
     ));
 
     final payload = <String, dynamic>{

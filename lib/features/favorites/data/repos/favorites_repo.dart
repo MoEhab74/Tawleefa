@@ -2,7 +2,11 @@ import 'package:dartz/dartz.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 
-typedef FavoriteChangeEvent = ({String recipeId, bool isFavorite});
+typedef FavoriteChangeEvent = ({
+  String recipeId,
+  bool isFavorite,
+  RecipeModel? recipe,
+});
 
 abstract class FavoritesRepo {
   Stream<FavoriteChangeEvent> get onFavoritesChanged;

@@ -54,32 +54,35 @@ class _AppShimmerState extends State<AppShimmer>
             ? const Color(0xFF544139)
             : AppColors.shimmerHighlight);
 
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        // Sweep from -1.0 to +2.0 (reversed in RTL for natural reading direction)
-        final raw = _controller.value * 3.0 - 1.0;
-        final slidePercent = isRtl ? 1.0 - raw : raw;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          // Sweep from -1.0 to +2.0 (reversed in RTL for natural reading direction)
+          final raw = _controller.value * 3.0 - 1.0;
+          final slidePercent = isRtl ? 1.0 - raw : raw;
 
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                resolvedBase,
-                resolvedHighlight,
-                resolvedBase,
-              ],
-              stops: const [0.1, 0.5, 0.9],
-              transform: _SlidingGradientTransform(slidePercent: slidePercent),
-            ).createShader(bounds);
-          },
-          child: child,
-        );
-      },
+          return ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) {
+              return LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  resolvedBase,
+                  resolvedHighlight,
+                  resolvedBase,
+                ],
+                stops: const [0.1, 0.5, 0.9],
+                transform:
+                    _SlidingGradientTransform(slidePercent: slidePercent),
+              ).createShader(bounds);
+            },
+            child: child,
+          );
+        },
+      ),
     );
   }
 }

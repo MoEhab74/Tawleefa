@@ -51,8 +51,9 @@ class KitchenView extends StatelessWidget {
   Widget build(BuildContext context) {
     final _ = context.locale;
     final cubit = context.read<KitchenCubit>();
-    final familyName =
-        context.watch<HouseholdCubit>().state.household?.name ?? 'بيتنا';
+    final familyName = context.select(
+      (HouseholdCubit c) => c.state.household?.name ?? 'بيتنا',
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -68,108 +69,124 @@ class KitchenView extends StatelessWidget {
           },
           builder: (context, state) {
             final items = state.filteredItems;
+            final horizontalPad = EdgeInsetsDirectional.symmetric(
+              horizontal: 16.w,
+            );
 
             return RefreshIndicator(
               onRefresh: cubit.loadKitchenData,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding:
-                    EdgeInsetsDirectional.fromSTEB(16.w, 14.h, 16.w, 120.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    KitchenHeaderSection(
-                      familyName: familyName,
-                      totalItemsCount: state.pantryItems.length,
-                      onAddTap: () =>
-                          AddKitchenIngredientBottomSheet.show(context),
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      16.w,
+                      14.h,
+                      16.w,
+                      0,
                     ),
-                    if (state.status == KitchenStatus.loading &&
-                        state.pantryItems.isEmpty) ...[
-                      const AppSizedBox(height: 16),
-                      const KitchenListSkeleton(),
-                    ] else if (state.pantryItems.isEmpty)
-                      KitchenEmptyState(
-                        onAddTap: () =>
-                            AddKitchenIngredientBottomSheet.show(context),
-                      )
-                    else ...[
-                      const AppSizedBox(height: 14),
-                      AppTextFormField(
-                        hintText: LocaleKeys.kitchenSearchHint.tr(),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          size: 20.sp,
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                        onChanged: cubit.updateSearch,
-                      ),
-                      const AppSizedBox(height: 12),
-                      KitchenCategoryFilterBar(
-                        categoryCounts: state.categoryCounts,
-                        selectedCategory: state.selectedCategory,
-                        onSelected: cubit.selectCategory,
-                      ),
-                      const AppSizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            LocaleKeys.kitchenRegisteredIngredients.tr(),
-                            style: AppTextStyles.semiBold14.copyWith(
-                              color: context.textPrimary,
-                            ),
+                          KitchenHeaderSection(
+                            familyName: familyName,
+                            totalItemsCount: state.pantryItems.length,
+                            onAddTap: () =>
+                                AddKitchenIngredientBottomSheet.show(context),
                           ),
-                          Text(
-                            LocaleKeys.kitchenSortedByLocation.tr(),
-                            style: AppTextStyles.semiBold12.copyWith(
-                              color: context.accentPrimary,
+                          if (state.status == KitchenStatus.loading &&
+                              state.pantryItems.isEmpty) ...[
+                            const AppSizedBox(height: 16),
+                            const KitchenListSkeleton(),
+                          ] else if (state.pantryItems.isEmpty)
+                            KitchenEmptyState(
+                              onAddTap: () =>
+                                  AddKitchenIngredientBottomSheet.show(context),
+                            )
+                          else ...[
+                            const AppSizedBox(height: 14),
+                            AppTextFormField(
+                              hintText: LocaleKeys.kitchenSearchHint.tr(),
+                              prefixIcon: Icon(
+                                Icons.search_rounded,
+                                size: 20.sp,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                              onChanged: cubit.updateSearch,
                             ),
-                          ),
+                            const AppSizedBox(height: 12),
+                            KitchenCategoryFilterBar(
+                              categoryCounts: state.categoryCounts,
+                              selectedCategory: state.selectedCategory,
+                              onSelected: cubit.selectCategory,
+                            ),
+                            const AppSizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  LocaleKeys.kitchenRegisteredIngredients.tr(),
+                                  style: AppTextStyles.semiBold14.copyWith(
+                                    color: context.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  LocaleKeys.kitchenSortedByLocation.tr(),
+                                  style: AppTextStyles.semiBold12.copyWith(
+                                    color: context.accentPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const AppSizedBox(height: 12),
+                            if (items.isEmpty)
+                              KitchenEmptyState(
+                                isSearchResult: true,
+                                onAddTap: () =>
+                                    AddKitchenIngredientBottomSheet.show(
+                                  context,
+                                ),
+                              ),
+                          ],
                         ],
                       ),
-                      const AppSizedBox(height: 12),
-                      if (items.isEmpty)
-                        KitchenEmptyState(
-                          isSearchResult: true,
-                          onAddTap: () =>
-                              AddKitchenIngredientBottomSheet.show(context),
-                        )
-                      else
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              const AppSizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final item = items[index];
-                            return KitchenIngredientCard(
-                              name: item.displayName,
-                              category: item.category,
-                              storageLocation: item.storageLocation,
-                              quantityText: item.formattedQuantity,
-                              icon: _iconForCategory(item.category),
-                              expiryDate: item.expiryDate,
-                              onIncrement: () => cubit.incrementQuantity(item),
-                              onDecrement: () => cubit.decrementQuantity(item),
-                              onDelete: () {
-                                cubit.deleteItem(item.id);
-                                AppSnackBar.showUndo(
-                                  context,
-                                  message:
-                                      LocaleKeys.kitchenDeletedMessage.tr(
-                                    namedArgs: {'name': item.displayName},
-                                  ),
-                                  onUndo: () => cubit.restoreDeletedItem(item),
-                                );
-                              },
-                            );
-                          },
-                        ),
-                    ],
-                  ],
-                ),
+                    ),
+                  ),
+                  if (state.pantryItems.isNotEmpty && items.isNotEmpty)
+                    SliverPadding(
+                      padding: horizontalPad,
+                      sliver: SliverList.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) =>
+                            const AppSizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          return KitchenIngredientCard(
+                            name: item.displayName,
+                            category: item.category,
+                            storageLocation: item.storageLocation,
+                            quantityText: item.formattedQuantity,
+                            icon: _iconForCategory(item.category),
+                            expiryDate: item.expiryDate,
+                            onIncrement: () => cubit.incrementQuantity(item),
+                            onDecrement: () => cubit.decrementQuantity(item),
+                            onDelete: () {
+                              cubit.deleteItem(item.id);
+                              AppSnackBar.showUndo(
+                                context,
+                                message: LocaleKeys.kitchenDeletedMessage.tr(
+                                  namedArgs: {'name': item.displayName},
+                                ),
+                                onUndo: () => cubit.restoreDeletedItem(item),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  SliverToBoxAdapter(child: SizedBox(height: 120.h)),
+                ],
               ),
             );
           },
