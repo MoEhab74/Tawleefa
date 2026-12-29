@@ -2,122 +2,201 @@ import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/diversity_reranker.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/household_taste_profile.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/hybrid_recipe_scorer.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/pantry_evaluator.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_explainer.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 
+export 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
+export 'package:tadbirrah/features/home/data/services/recommendation/score_breakdown.dart';
+
+/// Hybrid Recommendation Engine Facade orchestrating:
+/// 0. HouseholdTasteProfile (content-based learning from favorites + meal logs)
+/// 1. HardConstraintFilter (disliked required ingredients only)
+/// 2. PantryEvaluator (fractional pantry coverage + rescue urgency)
+/// 3. HybridRecipeScorer (soft budget +20%, utility curves, time-decay, mood)
+/// 4. DiversityReranker (MMR-style category/ingredient diversity + smart shuffle)
+/// 5. RecommendationExplainer (up to 2 transparent reason badges per card)
 class RecipeRecommendationEngine {
+  final PantryEvaluator _pantryEvaluator;
+  final HybridRecipeScorer _scorer;
+  final DiversityReranker _reranker;
+  final RecommendationExplainer _explainer;
+
+  const RecipeRecommendationEngine({
+    PantryEvaluator pantryEvaluator = const PantryEvaluator(),
+    HybridRecipeScorer scorer = const HybridRecipeScorer(),
+    DiversityReranker reranker = const DiversityReranker(),
+    RecommendationExplainer explainer = const RecommendationExplainer(),
+  })  : _pantryEvaluator = pantryEvaluator,
+        _scorer = scorer,
+        _reranker = reranker,
+        _explainer = explainer;
+
   /// Evaluates a list of recipes against the household's pantry & family size
   /// without filtering out disliked or over-budget recipes (ideal for Favorites).
   List<RecommendedRecipeModel> evaluateRecipes({
     required List<RecipeModel> recipes,
     required HouseholdModel household,
     required List<PantryItemModel> pantryItems,
+    DateTime? now,
   }) {
     final pantryByIngredient = groupPantryByIngredientId(pantryItems);
-    final expiringMap = _expiringIngredientNames(pantryItems);
+    final expiringMap = _pantryEvaluator.buildExpiringMap(
+      pantryItems,
+      referenceTime: now,
+    );
 
-    return recipes
-        .map(
-          (recipe) => _evaluateRecipe(
-            recipe: recipe,
-            familySize: household.familySize,
-            pantryByIngredient: pantryByIngredient,
-            expiringIngredientNames: expiringMap,
-          ),
-        )
-        .toList();
+    return recipes.map((recipe) {
+      final eval = _pantryEvaluator.evaluate(
+        recipe: recipe,
+        familySize: household.familySize,
+        pantryByIngredient: pantryByIngredient,
+        expiringByIngredient: expiringMap,
+      );
+      return RecommendedRecipeModel(
+        recipe: eval.recipe,
+        availableCount: eval.availableCount,
+        totalRequiredCount: eval.totalRequiredCount,
+        matchPercent: eval.weightedMatchPercent,
+        missingCostEgp: eval.missingCostEgp,
+        missingIngredientNames: eval.missingIngredientNames,
+        rescuedIngredientNames: eval.rescuedIngredientNames,
+      );
+    }).toList();
   }
 
-  List<RecommendedRecipeModel> recommend({
+  /// Full Hybrid Pipeline entry point accepting a rich [RecommendationContext].
+  List<RecommendedRecipeModel> recommendWithContext({
     required List<RecipeModel> allRecipes,
-    required HouseholdModel household,
-    required List<PantryItemModel> pantryItems,
-    required Set<String> recentMealLogRecipeIds,
-    double? budgetOverride,
+    required RecommendationContext context,
   }) {
-    final effectiveBudget = budgetOverride ?? household.dailyBudget;
-    final dislikedIds = household.dislikedIngredientIds.toSet();
-    final preferredCategories = household.preferredCategories.toSet();
-    final pantryByIngredient = groupPantryByIngredientId(pantryItems);
-    final expiringMap = _expiringIngredientNames(pantryItems);
+    if (allRecipes.isEmpty) return const [];
 
-    final List<RecommendedRecipeModel> evaluated = [];
+    final household = context.household;
+    final dislikedIds = household.dislikedIngredientIds.toSet();
+    final pantryByIngredient = groupPantryByIngredientId(context.pantryItems);
+    final expiringMap = _pantryEvaluator.buildExpiringMap(
+      context.pantryItems,
+      referenceTime: context.referenceTime,
+    );
+
+    // Stage 0: Build Content-Based Household Taste Profile
+    final tasteProfile = HouseholdTasteProfile.build(
+      household: household,
+      allRecipes: allRecipes,
+      favoriteRecipeIds: context.favoriteRecipeIds,
+      mealHistory: context.mealHistory,
+    );
+
+    final scoredCandidates = <ScoredRecipeCandidate>[];
 
     for (final recipe in allRecipes) {
-      // Stage 1: Hard Filter — skip any recipe whose required ingredients
+      // Stage 1: Hard Filter — skip only recipes whose required ingredients
       // include a disliked ingredient (optional ingredients can be omitted).
       final hasDisliked = recipe.ingredients.any(
         (ing) => !ing.isOptional && dislikedIds.contains(ing.ingredientId),
       );
       if (hasDisliked) continue;
 
-      // Stage 2: Cost & Pantry Match Calculation
-      final baseEvaluation = _evaluateRecipe(
+      // Stage 2: Fractional Pantry & Expiring Rescue Evaluation
+      final evaluation = _pantryEvaluator.evaluate(
         recipe: recipe,
         familySize: household.familySize,
         pantryByIngredient: pantryByIngredient,
-        expiringIngredientNames: expiringMap,
+        expiringByIngredient: expiringMap,
       );
 
-      // Stage 4 (pre-compute): Scoring
-      double score = baseEvaluation.matchPercent * 0.5;
-      if (preferredCategories.contains(recipe.category)) score += 20;
-      final isFullyReady = baseEvaluation.totalRequiredCount > 0 &&
-          baseEvaluation.availableCount == baseEvaluation.totalRequiredCount;
-      if (isFullyReady && baseEvaluation.missingCostEgp == 0) score += 15;
-      // Rescue Boost: prioritize recipes that use pantry items expiring soon
-      final rescueBoost =
-          (baseEvaluation.rescuedIngredientNames.length * 25.0).clamp(0.0, 45.0);
-      score += rescueBoost;
-      if (recentMealLogRecipeIds.contains(recipe.id)) score -= 40;
-
-      evaluated.add(
-        RecommendedRecipeModel(
-          recipe: baseEvaluation.recipe,
-          availableCount: baseEvaluation.availableCount,
-          totalRequiredCount: baseEvaluation.totalRequiredCount,
-          matchPercent: baseEvaluation.matchPercent,
-          missingCostEgp: baseEvaluation.missingCostEgp,
-          missingIngredientNames: baseEvaluation.missingIngredientNames,
-          rescuedIngredientNames: baseEvaluation.rescuedIngredientNames,
-          score: score,
-        ),
+      // Stage 3: Hybrid Soft-Utility + Content + Context Scoring
+      final scored = _scorer.score(
+        evaluation: evaluation,
+        context: context,
+        tasteProfile: tasteProfile,
       );
+
+      scoredCandidates.add(scored);
     }
 
-    // Stage 3: Budget Filter (+ Smart Fallback if nothing fits budget)
-    final withinBudget = evaluated
-        .where((item) => item.missingCostEgp <= effectiveBudget)
-        .toList();
+    // Stage 4: MMR Diversity Re-ranking & Soft-Budget Filtering
+    final ranked = _reranker.rerank(
+      candidates: scoredCandidates,
+      enableDiversity: context.enableDiversity,
+      shuffleSeed: context.shuffleSeed,
+    );
 
-    if (withinBudget.isNotEmpty) {
-      withinBudget.sort((a, b) {
-        final byScore = b.score.compareTo(a.score);
-        if (byScore != 0) return byScore;
-        final byCost = a.missingCostEgp.compareTo(b.missingCostEgp);
-        if (byCost != 0) return byCost;
-        return a.recipe.totalTimeMin.compareTo(b.recipe.totalTimeMin);
-      });
-      return withinBudget;
-    }
+    // Stage 5: Explainability & Final Model Assembly
+    return ranked.map((candidate) {
+      final eval = candidate.evaluation;
+      final reasons = _explainer.explain(
+        candidate: candidate,
+        context: context,
+      );
+      return RecommendedRecipeModel(
+        recipe: eval.recipe,
+        availableCount: eval.availableCount,
+        totalRequiredCount: eval.totalRequiredCount,
+        matchPercent: eval.weightedMatchPercent,
+        missingCostEgp: eval.missingCostEgp,
+        missingIngredientNames: eval.missingIngredientNames,
+        rescuedIngredientNames: eval.rescuedIngredientNames,
+        score: candidate.score,
+        budgetStatus: candidate.budgetStatus,
+        overBudgetAmountEgp: candidate.overBudgetAmountEgp,
+        reasons: reasons,
+        scoreBreakdown: candidate.breakdown,
+      );
+    }).toList();
+  }
 
-    // Fallback: return cheapest options first, breaking ties by highest score
-    evaluated.sort((a, b) {
-      final byCost = a.missingCostEgp.compareTo(b.missingCostEgp);
-      if (byCost != 0) return byCost;
-      return b.score.compareTo(a.score);
-    });
-    return evaluated;
+  /// Backward-compatible convenience entry point used across Cubits and Services.
+  List<RecommendedRecipeModel> recommend({
+    required List<RecipeModel> allRecipes,
+    required HouseholdModel household,
+    required List<PantryItemModel> pantryItems,
+    Set<String> recentMealLogRecipeIds = const {},
+    List<MealLogSummary> mealHistory = const [],
+    Set<String> favoriteRecipeIds = const {},
+    Set<String> skippedRecipeIds = const {},
+    Set<String> recentlyShownRecipeIds = const {},
+    double? budgetOverride,
+    RecommendationMood mood = RecommendationMood.balanced,
+    int shuffleSeed = 0,
+    bool enableDiversity = true,
+    DateTime? now,
+  }) {
+    return recommendWithContext(
+      allRecipes: allRecipes,
+      context: RecommendationContext(
+        household: household,
+        pantryItems: pantryItems,
+        mealHistory: mealHistory,
+        recentMealLogRecipeIds: recentMealLogRecipeIds,
+        favoriteRecipeIds: favoriteRecipeIds,
+        skippedRecipeIds: skippedRecipeIds,
+        recentlyShownRecipeIds: recentlyShownRecipeIds,
+        budgetOverride: budgetOverride,
+        mood: mood,
+        shuffleSeed: shuffleSeed,
+        enableDiversity: enableDiversity,
+        now: now,
+      ),
+    );
   }
 
   /// Finds the best recipe that uses a specific expiring [ingredientId]
-  /// (prefers recipes where it is a required ingredient, highest match & lowest cost).
-  /// Ready for expiry notifications & Notification Center.
+  /// (prefers recipes where it is a required ingredient, highest hybrid score).
   RecommendedRecipeModel? findBestRescueRecipeForIngredient({
     required String ingredientId,
     required List<RecipeModel> allRecipes,
     required HouseholdModel household,
     required List<PantryItemModel> pantryItems,
     Set<String> recentMealLogRecipeIds = const {},
+    List<MealLogSummary> mealHistory = const [],
+    Set<String> favoriteRecipeIds = const {},
+    DateTime? now,
   }) {
     final matchingRequired = allRecipes
         .where((r) => r.ingredients
@@ -138,86 +217,12 @@ class RecipeRecommendationEngine {
       household: household,
       pantryItems: pantryItems,
       recentMealLogRecipeIds: recentMealLogRecipeIds,
+      mealHistory: mealHistory,
+      favoriteRecipeIds: favoriteRecipeIds,
+      mood: RecommendationMood.pantryRescue,
+      enableDiversity: false,
+      now: now,
     );
     return ranked.isNotEmpty ? ranked.first : null;
-  }
-
-  Map<String, String> _expiringIngredientNames(
-    List<PantryItemModel> pantryItems,
-  ) {
-    final map = <String, String>{};
-    for (final item in pantryItems) {
-      final id = item.ingredientId;
-      if (id != null &&
-          id.isNotEmpty &&
-          item.quantity > 0 &&
-          item.isExpiringSoon()) {
-        map[id] = item.displayName;
-      }
-    }
-    return map;
-  }
-
-  RecommendedRecipeModel _evaluateRecipe({
-    required RecipeModel recipe,
-    required int familySize,
-    required Map<String, List<PantryItemModel>> pantryByIngredient,
-    Map<String, String> expiringIngredientNames = const {},
-  }) {
-    final safeFamilySize = familySize > 0 ? familySize : 4;
-    final scaleFactor =
-        safeFamilySize / (recipe.baseServings > 0 ? recipe.baseServings : 4);
-
-    final requiredIngredients =
-        recipe.ingredients.where((ing) => !ing.isOptional).toList();
-
-    int availableCount = 0;
-    double missingCost = 0;
-    final List<String> missingNames = [];
-    final List<String> rescuedNames = [];
-
-    for (final ing in recipe.ingredients) {
-      final rescuedName = expiringIngredientNames[ing.ingredientId];
-      if (rescuedName != null &&
-          rescuedName.isNotEmpty &&
-          !rescuedNames.contains(rescuedName)) {
-        rescuedNames.add(rescuedName);
-      }
-    }
-
-    for (final ing in requiredIngredients) {
-      final needed = ing.quantity * scaleFactor;
-      final have = availablePantryQuantity(
-        pantryByIngredient: pantryByIngredient,
-        ingredientId: ing.ingredientId,
-        targetUnit: ing.unit,
-      );
-      final missing = (needed - have) > 0.001 ? (needed - have) : 0.0;
-
-      if (missing == 0) {
-        availableCount++;
-      } else {
-        missingCost += missing * ing.avgPricePerUnit;
-        final name = ing.ingredient?.nameAr;
-        if (name != null && name.isNotEmpty) {
-          missingNames.add(name);
-        }
-      }
-    }
-
-    final totalRequired = requiredIngredients.length;
-    final matchPercent = totalRequired == 0
-        ? 0
-        : ((availableCount / totalRequired) * 100).round();
-
-    return RecommendedRecipeModel(
-      recipe: recipe,
-      availableCount: availableCount,
-      totalRequiredCount: totalRequired,
-      matchPercent: matchPercent,
-      missingCostEgp: missingCost.round(),
-      missingIngredientNames: missingNames,
-      rescuedIngredientNames: rescuedNames,
-    );
   }
 }

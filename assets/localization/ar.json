@@ -123,7 +123,21 @@
     "dont_like_suggestions": "مش عاجبك الاقتراحات؟",
     "get_alternatives": "هاتي بدائل تانية على قد ميزانيتك",
     "shuffle_cta": "غيّريهم",
-    "rescue_badge": "بتنقذ: {items}"
+    "rescue_badge": "بتنقذ: {items}",
+    "mood_balanced": "متوازن",
+    "mood_quick": "سريع",
+    "mood_economical": "توفير أقصى",
+    "mood_pantry_rescue": "إنقاذ التلاجة",
+    "reason_ready_from_pantry": "جاهزة من مطبخك",
+    "reason_family_favorite": "من مفضلات البيت",
+    "reason_taste_match": "على ذوق بيتكم",
+    "reason_quick_meal": "سريعة · {minutes} د",
+    "reason_budget_friendly": "اقتصادية جداً",
+    "reason_slightly_over_budget": "أزيد {amount} ج عن الميزانية",
+    "reason_new_to_try": "تغيير حلو النهارده",
+    "skip_tooltip": "مش النهارده",
+    "skipped_snackbar": "أخفينا «{name}» النهارده وجبنالك بديل",
+    "undo_action": "تراجع"
   },
   "common": {
     "all": "الكل",

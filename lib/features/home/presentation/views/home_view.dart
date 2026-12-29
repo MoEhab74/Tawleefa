@@ -13,11 +13,13 @@ import 'package:tadbirrah/core/widgets/app_offline_widget.dart';
 import 'package:tadbirrah/core/widgets/app_shimmer.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/family_top_bar.dart';
+import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
 import 'package:tadbirrah/features/home/presentation/manager/cubit/home_cubit.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/edit_budget_bottom_sheet.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_budget_card.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_kitchen_preview_card.dart';
+import 'package:tadbirrah/features/home/presentation/widgets/home_mood_selector_bar.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_quick_actions_row.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/recipe_suggestion_card.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/refresh_suggestions_card.dart';
@@ -137,6 +139,13 @@ class HomeView extends StatelessWidget {
                       ),
                       const AppSizedBox(height: 12),
 
+                      // Mood Selector Chips (0ms local re-ranking)
+                      HomeMoodSelectorBar(
+                        selectedMood: state.selectedMood,
+                        onMoodSelected: cubit.selectMood,
+                      ),
+                      const AppSizedBox(height: 10),
+
                       // 3. Horizontal Recipe Suggestions Carousel
                       if (state.status == HomeStatus.loading &&
                           suggestions.isEmpty)
@@ -165,6 +174,17 @@ class HomeView extends StatelessWidget {
                           suggestions: suggestions,
                           favoriteIds: state.favoriteRecipeIds,
                           onFavoriteTap: cubit.toggleFavorite,
+                          onSkipTap: (recipe) {
+                            cubit.skipRecipe(recipe.id);
+                            AppSnackBar.showUndo(
+                              context,
+                              message: LocaleKeys.homeSkippedSnackbar.tr(
+                                namedArgs: {'name': recipe.nameAr},
+                              ),
+                              actionLabel: LocaleKeys.homeUndoAction.tr(),
+                              onUndo: () => cubit.undoSkipRecipe(recipe.id),
+                            );
+                          },
                         ),
                       const AppSizedBox(height: 16),
 
@@ -214,11 +234,13 @@ class _RecipesCarousel extends StatefulWidget {
     required this.suggestions,
     required this.favoriteIds,
     required this.onFavoriteTap,
+    required this.onSkipTap,
   });
 
   final List<RecommendedRecipeModel> suggestions;
   final Set<String> favoriteIds;
   final ValueChanged<String> onFavoriteTap;
+  final ValueChanged<RecipeModel> onSkipTap;
 
   @override
   State<_RecipesCarousel> createState() => _RecipesCarouselState();
@@ -264,12 +286,13 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final hasRescueBadge = widget.suggestions.any(
-      (item) => item.rescuedIngredientNames.isNotEmpty,
+    final hasReasonBadges = widget.suggestions.any(
+      (item) =>
+          item.reasons.isNotEmpty || item.rescuedIngredientNames.isNotEmpty,
     );
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final extraTextHeight = ((textScale - 1.0).clamp(0.0, 1.0)) * 68.h;
-    final carouselHeight = (hasRescueBadge ? 346.h : 314.h) + extraTextHeight;
+    final carouselHeight = (hasReasonBadges ? 348.h : 314.h) + extraTextHeight;
 
     return Column(
       children: [
@@ -297,8 +320,10 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
                     missingCostEgp: item.missingCostEgp,
                     imageUrl: recipe.imageUrl,
                     rescuedIngredientNames: item.rescuedIngredientNames,
+                    reasons: item.reasons,
                     isFavorite: isFav,
                     onFavoriteTap: () => widget.onFavoriteTap(recipe.id),
+                    onSkipTap: () => widget.onSkipTap(recipe),
                     onViewRecipeTap: openContainer,
                   ),
                 ),

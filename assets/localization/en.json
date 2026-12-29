@@ -123,7 +123,21 @@
     "dont_like_suggestions": "Not feeling these picks?",
     "get_alternatives": "Get fresh ideas within your budget",
     "shuffle_cta": "Shuffle",
-    "rescue_badge": "Rescues: {items}"
+    "rescue_badge": "Rescues: {items}",
+    "mood_balanced": "Balanced",
+    "mood_quick": "Quick",
+    "mood_economical": "Best Value",
+    "mood_pantry_rescue": "Use Pantry",
+    "reason_ready_from_pantry": "Pantry ready",
+    "reason_family_favorite": "Family favorite",
+    "reason_taste_match": "Fits your taste",
+    "reason_quick_meal": "Quick · {minutes}m",
+    "reason_budget_friendly": "Budget-friendly",
+    "reason_slightly_over_budget": "+{amount} EGP over budget",
+    "reason_new_to_try": "Something new",
+    "skip_tooltip": "Not today",
+    "skipped_snackbar": "Skipped \"{name}\" for today",
+    "undo_action": "Undo"
   },
   "common": {
     "all": "All",

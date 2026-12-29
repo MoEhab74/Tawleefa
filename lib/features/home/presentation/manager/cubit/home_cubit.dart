@@ -47,6 +47,42 @@ class HomeCubit extends Cubit<HomeState> {
     _mealLoggedSub = recipeDetailsRepo.onMealLogged.listen(_onMealLogged);
   }
 
+  List<RecommendedRecipeModel> _computeRecommendations({
+    required List<RecipeModel> allRecipes,
+    required HouseholdModel household,
+    required List<PantryItemModel> pantryItems,
+    required List<MealLogSummary> mealHistory,
+    required Set<String> recentMealLogIds,
+    required Set<String> favoriteRecipeIds,
+    required Set<String> skippedRecipeIds,
+    required Set<String> shownRecipeIds,
+    required RecommendationMood mood,
+    required int shuffleSeed,
+    double? budgetOverride,
+  }) {
+    return recommendationEngine.recommend(
+      allRecipes: allRecipes,
+      household: household,
+      pantryItems: pantryItems,
+      mealHistory: mealHistory,
+      recentMealLogRecipeIds: recentMealLogIds,
+      favoriteRecipeIds: favoriteRecipeIds,
+      skippedRecipeIds: skippedRecipeIds,
+      recentlyShownRecipeIds: shownRecipeIds,
+      budgetOverride: budgetOverride,
+      mood: mood,
+      shuffleSeed: shuffleSeed,
+    );
+  }
+
+  Set<String> _recentIdsFromHistory(List<MealLogSummary> history) {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return history
+        .where((e) => !e.cookedAt.isBefore(cutoff))
+        .map((e) => e.recipeId)
+        .toSet();
+  }
+
   void _onHouseholdChanged(HouseholdModel updatedHousehold) {
     if (isClosed) return;
     if (state.allRecipes.isEmpty) {
@@ -57,11 +93,17 @@ class HomeCubit extends Cubit<HomeState> {
       return;
     }
 
-    final recommendations = recommendationEngine.recommend(
+    final recommendations = _computeRecommendations(
       allRecipes: state.allRecipes,
       household: updatedHousehold,
       pantryItems: state.pantryItems,
-      recentMealLogRecipeIds: state.recentMealLogIds,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: state.selectedMood,
+      shuffleSeed: 0,
       budgetOverride: updatedHousehold.dailyBudget,
     );
 
@@ -69,6 +111,8 @@ class HomeCubit extends Cubit<HomeState> {
       household: updatedHousehold,
       activeBudget: updatedHousehold.dailyBudget,
       recommendedRecipes: recommendations,
+      shownRecipeIds: const {},
+      shuffleSeed: 0,
       currentOffset: 0,
     ));
     _syncNotifications(
@@ -83,23 +127,39 @@ class HomeCubit extends Cubit<HomeState> {
     if (isClosed) return;
     final updatedMealIds = Set<String>.of(state.recentMealLogIds)
       ..add(recipeId);
+    final updatedHistory = [
+      MealLogSummary(recipeId: recipeId, cookedAt: DateTime.now()),
+      ...state.mealHistory,
+    ];
     if (state.allRecipes.isEmpty) {
-      emit(state.copyWith(recentMealLogIds: updatedMealIds));
+      emit(state.copyWith(
+        recentMealLogIds: updatedMealIds,
+        mealHistory: updatedHistory,
+      ));
       return;
     }
 
     final household = state.household ?? const HouseholdModel(id: '');
-    final recommendations = recommendationEngine.recommend(
+    final recommendations = _computeRecommendations(
       allRecipes: state.allRecipes,
       household: household,
       pantryItems: state.pantryItems,
-      recentMealLogRecipeIds: updatedMealIds,
+      mealHistory: updatedHistory,
+      recentMealLogIds: updatedMealIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: state.selectedMood,
+      shuffleSeed: 0,
       budgetOverride: state.activeBudget,
     );
 
     emit(state.copyWith(
       recentMealLogIds: updatedMealIds,
+      mealHistory: updatedHistory,
       recommendedRecipes: recommendations,
+      shownRecipeIds: const {},
+      shuffleSeed: 0,
       currentOffset: 0,
     ));
 
@@ -127,11 +187,17 @@ class HomeCubit extends Cubit<HomeState> {
     if (isClosed) return;
 
     final household = state.household ?? const HouseholdModel(id: '');
-    final recommendations = recommendationEngine.recommend(
+    final recommendations = _computeRecommendations(
       allRecipes: state.allRecipes,
       household: household,
       pantryItems: pantryItems,
-      recentMealLogRecipeIds: state.recentMealLogIds,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: state.selectedMood,
+      shuffleSeed: 0,
       budgetOverride: state.activeBudget,
     );
 
@@ -139,6 +205,8 @@ class HomeCubit extends Cubit<HomeState> {
       state.copyWith(
         pantryItems: pantryItems,
         recommendedRecipes: recommendations,
+        shownRecipeIds: const {},
+        shuffleSeed: 0,
         currentOffset: 0,
       ),
     );
@@ -169,13 +237,13 @@ class HomeCubit extends Cubit<HomeState> {
     final householdFuture = householdRepo.getHousehold();
     final pantryFuture = kitchenRepo.getPantryItems();
     final recipesFuture = homeRepo.getAllRecipesWithIngredients();
-    final mealLogsFuture = homeRepo.getRecentMealLogIds();
+    final mealHistoryFuture = homeRepo.getMealLogHistory(days: 60);
     final favoritesFuture = favoritesRepo.getFavoriteRecipeIds();
 
     final householdResult = await householdFuture;
     final pantryResult = await pantryFuture;
     final recipesResult = await recipesFuture;
-    final mealLogsResult = await mealLogsFuture;
+    final mealHistoryResult = await mealHistoryFuture;
     final favoritesResult = await favoritesFuture;
     if (isClosed) return;
 
@@ -192,14 +260,21 @@ class HomeCubit extends Cubit<HomeState> {
           (h) => h,
         );
         final pantryItems = pantryResult.getOrElse(() => const []);
-        final recentMealLogs = mealLogsResult.getOrElse(() => const {});
+        final mealHistory = mealHistoryResult.getOrElse(() => const []);
+        final recentMealLogs = _recentIdsFromHistory(mealHistory);
         final favoriteIds = favoritesResult.getOrElse(() => const {});
 
-        final recommendations = recommendationEngine.recommend(
+        final recommendations = _computeRecommendations(
           allRecipes: allRecipes,
           household: household,
           pantryItems: pantryItems,
-          recentMealLogRecipeIds: recentMealLogs,
+          mealHistory: mealHistory,
+          recentMealLogIds: recentMealLogs,
+          favoriteRecipeIds: favoriteIds,
+          skippedRecipeIds: state.skippedRecipeIds,
+          shownRecipeIds: const {},
+          mood: state.selectedMood,
+          shuffleSeed: 0,
         );
 
         emit(
@@ -209,8 +284,11 @@ class HomeCubit extends Cubit<HomeState> {
             allRecipes: allRecipes,
             recommendedRecipes: recommendations,
             pantryItems: pantryItems,
+            mealHistory: mealHistory,
             recentMealLogIds: recentMealLogs,
             favoriteRecipeIds: favoriteIds,
+            shownRecipeIds: const {},
+            shuffleSeed: 0,
             currentOffset: 0,
             activeBudget: household.dailyBudget,
           ),
@@ -227,12 +305,148 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
-  /// Show the next 3 eligible recipes without calling Supabase again
+  /// Switch today's recommendation mood (0ms local re-rank)
+  void selectMood(RecommendationMood mood) {
+    if (state.selectedMood == mood) return;
+    if (state.allRecipes.isEmpty) {
+      emit(state.copyWith(selectedMood: mood));
+      return;
+    }
+
+    final household = state.household ?? const HouseholdModel(id: '');
+    final recommendations = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: mood,
+      shuffleSeed: 0,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(
+      state.copyWith(
+        selectedMood: mood,
+        recommendedRecipes: recommendations,
+        shownRecipeIds: const {},
+        shuffleSeed: 0,
+        currentOffset: 0,
+      ),
+    );
+  }
+
+  /// Temporarily deprioritize a recipe for this session ("مش النهارده")
+  void skipRecipe(String recipeId) {
+    if (state.allRecipes.isEmpty) return;
+
+    final updatedSkipped = Set<String>.of(state.skippedRecipeIds)
+      ..add(recipeId);
+    final household = state.household ?? const HouseholdModel(id: '');
+
+    final recommendations = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: updatedSkipped,
+      shownRecipeIds: state.shownRecipeIds,
+      mood: state.selectedMood,
+      shuffleSeed: state.shuffleSeed,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(
+      state.copyWith(
+        skippedRecipeIds: updatedSkipped,
+        recommendedRecipes: recommendations,
+        currentOffset: 0,
+      ),
+    );
+  }
+
+  /// Restore a skipped recipe in this session (supports Undo)
+  void undoSkipRecipe(String recipeId) {
+    if (!state.skippedRecipeIds.contains(recipeId) || state.allRecipes.isEmpty) {
+      return;
+    }
+
+    final updatedSkipped = Set<String>.of(state.skippedRecipeIds)
+      ..remove(recipeId);
+    final household = state.household ?? const HouseholdModel(id: '');
+
+    final recommendations = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: updatedSkipped,
+      shownRecipeIds: state.shownRecipeIds,
+      mood: state.selectedMood,
+      shuffleSeed: state.shuffleSeed,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(
+      state.copyWith(
+        skippedRecipeIds: updatedSkipped,
+        recommendedRecipes: recommendations,
+        currentOffset: 0,
+      ),
+    );
+  }
+
+  /// Smart Refresh: remembers already-seen picks and generates a fresh,
+  /// category-diverse batch of 3 suggestions without calling Supabase.
   void shuffleSuggestions() {
-    if (state.recommendedRecipes.length <= 3) return;
-    final nextOffset =
-        (state.currentOffset + 3) % state.recommendedRecipes.length;
-    emit(state.copyWith(currentOffset: nextOffset));
+    if (state.recommendedRecipes.length <= 3 || state.allRecipes.isEmpty) {
+      return;
+    }
+
+    final currentVisibleIds =
+        state.visibleSuggestions.map((e) => e.recipe.id).toSet();
+    final updatedShown = Set<String>.of(state.shownRecipeIds)
+      ..addAll(currentVisibleIds);
+
+    // If the user has cycled through almost all eligible recipes, reset the
+    // seen memory (keeping only the current 3) so the next batch stays fresh.
+    final effectiveShown =
+        updatedShown.length >= state.recommendedRecipes.length - 1
+            ? currentVisibleIds
+            : updatedShown;
+
+    final nextSeed = state.shuffleSeed + 1;
+    final household = state.household ?? const HouseholdModel(id: '');
+
+    final refreshed = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: effectiveShown,
+      mood: state.selectedMood,
+      shuffleSeed: nextSeed,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(
+      state.copyWith(
+        recommendedRecipes: refreshed,
+        shownRecipeIds: effectiveShown,
+        shuffleSeed: nextSeed,
+        currentOffset: 0,
+      ),
+    );
   }
 
   /// Optimistic favorite toggle with rollback if Supabase fails
@@ -280,11 +494,17 @@ class HomeCubit extends Cubit<HomeState> {
     if (household == null) return;
 
     final updatedHousehold = household.copyWith(dailyBudget: newBudget);
-    final newRecommendations = recommendationEngine.recommend(
+    final newRecommendations = _computeRecommendations(
       allRecipes: state.allRecipes,
       household: updatedHousehold,
       pantryItems: state.pantryItems,
-      recentMealLogRecipeIds: state.recentMealLogIds,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: state.selectedMood,
+      shuffleSeed: 0,
       budgetOverride: newBudget,
     );
 
@@ -293,6 +513,8 @@ class HomeCubit extends Cubit<HomeState> {
         household: updatedHousehold,
         activeBudget: newBudget,
         recommendedRecipes: newRecommendations,
+        shownRecipeIds: const {},
+        shuffleSeed: 0,
         currentOffset: 0,
       ),
     );

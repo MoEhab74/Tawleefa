@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 
 class HomeRepoImpl implements HomeRepo {
   final SupabaseClient supabaseClient;
@@ -14,10 +15,10 @@ class HomeRepoImpl implements HomeRepo {
   DateTime? _recipesFetchedAt;
   Future<Either<ErrorModel, List<RecipeModel>>>? _inFlightRecipes;
 
-  String? _cachedMealLogsUserId;
-  Set<String>? _cachedMealLogIds;
-  DateTime? _mealLogsFetchedAt;
-  Future<Either<ErrorModel, Set<String>>>? _inFlightMealLogs;
+  String? _cachedHistoryUserId;
+  List<MealLogSummary>? _cachedMealHistory;
+  DateTime? _mealHistoryFetchedAt;
+  Future<Either<ErrorModel, List<MealLogSummary>>>? _inFlightMealHistory;
 
   HomeRepoImpl({required this.supabaseClient});
 
@@ -76,41 +77,41 @@ class HomeRepoImpl implements HomeRepo {
   }
 
   @override
-  Future<Either<ErrorModel, Set<String>>> getRecentMealLogIds({
-    int days = 7,
+  Future<Either<ErrorModel, List<MealLogSummary>>> getMealLogHistory({
+    int days = 60,
   }) async {
     final userId = _userId;
-    if (userId == null) return const Right({});
+    if (userId == null) return const Right([]);
 
-    if (days == 7 &&
-        _cachedMealLogsUserId == userId &&
-        _cachedMealLogIds != null &&
-        _mealLogsFetchedAt != null &&
-        DateTime.now().difference(_mealLogsFetchedAt!) < _mealLogsCacheTtl) {
-      return Right(_cachedMealLogIds!);
+    if (days == 60 &&
+        _cachedHistoryUserId == userId &&
+        _cachedMealHistory != null &&
+        _mealHistoryFetchedAt != null &&
+        DateTime.now().difference(_mealHistoryFetchedAt!) < _mealLogsCacheTtl) {
+      return Right(_cachedMealHistory!);
     }
 
-    if (days == 7 &&
-        _inFlightMealLogs != null &&
-        _cachedMealLogsUserId == userId) {
-      return _inFlightMealLogs!;
+    if (days == 60 &&
+        _inFlightMealHistory != null &&
+        _cachedHistoryUserId == userId) {
+      return _inFlightMealHistory!;
     }
 
-    final future = _fetchRecentMealLogIds(userId: userId, days: days);
-    if (days == 7) {
-      _cachedMealLogsUserId = userId;
-      _inFlightMealLogs = future;
+    final future = _fetchMealLogHistory(userId: userId, days: days);
+    if (days == 60) {
+      _cachedHistoryUserId = userId;
+      _inFlightMealHistory = future;
     }
     try {
       return await future;
     } finally {
-      if (days == 7 && identical(_inFlightMealLogs, future)) {
-        _inFlightMealLogs = null;
+      if (days == 60 && identical(_inFlightMealHistory, future)) {
+        _inFlightMealHistory = null;
       }
     }
   }
 
-  Future<Either<ErrorModel, Set<String>>> _fetchRecentMealLogIds({
+  Future<Either<ErrorModel, List<MealLogSummary>>> _fetchMealLogHistory({
     required String userId,
     required int days,
   }) async {
@@ -123,23 +124,45 @@ class HomeRepoImpl implements HomeRepo {
 
       final response = await supabaseClient
           .from('meal_logs')
-          .select('recipe_id')
+          .select('recipe_id, cooked_at')
           .eq('household_id', userId)
-          .gte('cooked_at', cutoff);
+          .gte('cooked_at', cutoff)
+          .order('cooked_at', ascending: false);
 
-      final ids = (response as List<dynamic>)
-          .map((e) => e['recipe_id'] as String)
-          .toSet();
+      final history = (response as List<dynamic>)
+          .map((e) {
+            final id = e['recipe_id'] as String? ?? '';
+            final cookedAt =
+                DateTime.tryParse(e['cooked_at'] as String? ?? '') ??
+                    DateTime.now();
+            return MealLogSummary(recipeId: id, cookedAt: cookedAt);
+          })
+          .where((item) => item.recipeId.isNotEmpty)
+          .toList();
 
-      if (days == 7) {
-        _cachedMealLogIds = ids;
-        _mealLogsFetchedAt = DateTime.now();
+      if (days == 60) {
+        _cachedMealHistory = history;
+        _mealHistoryFetchedAt = DateTime.now();
       }
-      return Right(ids);
+      return Right(history);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
     } catch (_) {
-      return const Right({});
+      return const Right([]);
     }
+  }
+
+  @override
+  Future<Either<ErrorModel, Set<String>>> getRecentMealLogIds({
+    int days = 7,
+  }) async {
+    final historyResult = await getMealLogHistory(days: days > 60 ? days : 60);
+    final cutoff = DateTime.now().subtract(Duration(days: days));
+    return historyResult.map(
+      (history) => history
+          .where((entry) => !entry.cookedAt.isBefore(cutoff))
+          .map((entry) => entry.recipeId)
+          .toSet(),
+    );
   }
 }

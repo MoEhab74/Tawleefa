@@ -130,6 +130,21 @@ abstract class LocaleKeys {
   static const homeGetAlternatives = 'home.get_alternatives';
   static const homeShuffleCta = 'home.shuffle_cta';
   static const homeRescueBadge = 'home.rescue_badge';
+  static const homeMoodBalanced = 'home.mood_balanced';
+  static const homeMoodQuick = 'home.mood_quick';
+  static const homeMoodEconomical = 'home.mood_economical';
+  static const homeMoodPantryRescue = 'home.mood_pantry_rescue';
+  static const homeReasonReadyFromPantry = 'home.reason_ready_from_pantry';
+  static const homeReasonFamilyFavorite = 'home.reason_family_favorite';
+  static const homeReasonTasteMatch = 'home.reason_taste_match';
+  static const homeReasonQuickMeal = 'home.reason_quick_meal';
+  static const homeReasonBudgetFriendly = 'home.reason_budget_friendly';
+  static const homeReasonSlightlyOverBudget =
+      'home.reason_slightly_over_budget';
+  static const homeReasonNewToTry = 'home.reason_new_to_try';
+  static const homeSkipTooltip = 'home.skip_tooltip';
+  static const homeSkippedSnackbar = 'home.skipped_snackbar';
+  static const homeUndoAction = 'home.undo_action';
 
   // Common keys
   static const commonAll = 'common.all';

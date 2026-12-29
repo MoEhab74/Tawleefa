@@ -50,8 +50,9 @@ class FamilyCubit extends Cubit<FamilyState> {
   HouseholdModel? _cachedHousehold;
   List<RecipeModel> _cachedRecipes = const [];
   List<PantryItemModel> _cachedPantry = const [];
-  Set<String> _cachedRecentMealIds = const {};
-  int _candidatesOffset = 0;
+  List<MealLogSummary> _cachedMealHistory = const [];
+  Set<String> _shownCandidateIds = const {};
+  int _shuffleSeed = 0;
   int _totalEligibleCount = 0;
 
   Future<void> _refreshPantry() async {
@@ -87,7 +88,7 @@ class FamilyCubit extends Cubit<FamilyState> {
       _householdRepo.getAllIngredients(),
       _homeRepo.getAllRecipesWithIngredients(),
       _kitchenRepo.getPantryItems(),
-      _homeRepo.getRecentMealLogIds(),
+      _homeRepo.getMealLogHistory(days: 60),
     ]);
 
     HouseholdModel? household;
@@ -116,7 +117,7 @@ class FamilyCubit extends Cubit<FamilyState> {
 
     (results[4] as dynamic).fold(
       (_) {},
-      (data) => _cachedRecentMealIds = data as Set<String>,
+      (data) => _cachedMealHistory = data as List<MealLogSummary>,
     );
 
     if (isClosed) return;
@@ -157,18 +158,16 @@ class FamilyCubit extends Cubit<FamilyState> {
       allRecipes: _cachedRecipes,
       household: household,
       pantryItems: _cachedPantry,
-      recentMealLogRecipeIds: _cachedRecentMealIds,
+      mealHistory: _cachedMealHistory,
+      recentlyShownRecipeIds: _shownCandidateIds,
+      shuffleSeed: _shuffleSeed,
     );
 
     _totalEligibleCount = recommended.length;
     if (recommended.isEmpty) return const [];
 
-    final start = _candidatesOffset % recommended.length;
     final count = recommended.length < 3 ? recommended.length : 3;
-    final slice = List.generate(
-      count,
-      (i) => recommended[(start + i) % recommended.length],
-    );
+    final slice = recommended.take(count).toList();
 
     final existingVotes = preserveVotes
         ? {for (final c in state.candidates) c.id: c.votes}
@@ -256,10 +255,15 @@ class FamilyCubit extends Cubit<FamilyState> {
     ));
   }
 
-  /// Cycles to the next 3 eligible meal candidates and starts a fresh vote.
+  /// Generates a fresh, diverse batch of 3 meal candidates and starts a new vote.
   void shuffleCandidates() {
     if (_totalEligibleCount <= 3 || _cachedRecipes.isEmpty) return;
-    _candidatesOffset = (_candidatesOffset + 3) % _totalEligibleCount;
+    final currentIds = state.candidates.map((c) => c.id).toSet();
+    final updatedShown = Set<String>.of(_shownCandidateIds)..addAll(currentIds);
+    _shownCandidateIds = updatedShown.length >= _totalEligibleCount - 1
+        ? currentIds
+        : updatedShown;
+    _shuffleSeed++;
     final household = _cachedHousehold ?? const HouseholdModel(id: '');
     final nextCandidates = _buildCandidates(household, preserveVotes: false);
     emit(state.copyWith(

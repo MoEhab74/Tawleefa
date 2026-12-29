@@ -10,6 +10,11 @@ class HomeState {
   final List<PantryItemModel> pantryItems;
   final Set<String> favoriteRecipeIds;
   final Set<String> recentMealLogIds;
+  final List<MealLogSummary> mealHistory;
+  final RecommendationMood selectedMood;
+  final Set<String> skippedRecipeIds;
+  final Set<String> shownRecipeIds;
+  final int shuffleSeed;
   final int currentOffset;
   final double? activeBudget;
   final String? errorMessage;
@@ -22,6 +27,11 @@ class HomeState {
     this.pantryItems = const [],
     this.favoriteRecipeIds = const {},
     this.recentMealLogIds = const {},
+    this.mealHistory = const [],
+    this.selectedMood = RecommendationMood.balanced,
+    this.skippedRecipeIds = const {},
+    this.shownRecipeIds = const {},
+    this.shuffleSeed = 0,
     this.currentOffset = 0,
     this.activeBudget,
     this.errorMessage,
@@ -61,6 +71,11 @@ class HomeState {
     List<PantryItemModel>? pantryItems,
     Set<String>? favoriteRecipeIds,
     Set<String>? recentMealLogIds,
+    List<MealLogSummary>? mealHistory,
+    RecommendationMood? selectedMood,
+    Set<String>? skippedRecipeIds,
+    Set<String>? shownRecipeIds,
+    int? shuffleSeed,
     int? currentOffset,
     double? activeBudget,
     String? errorMessage,
@@ -73,6 +88,11 @@ class HomeState {
       pantryItems: pantryItems ?? this.pantryItems,
       favoriteRecipeIds: favoriteRecipeIds ?? this.favoriteRecipeIds,
       recentMealLogIds: recentMealLogIds ?? this.recentMealLogIds,
+      mealHistory: mealHistory ?? this.mealHistory,
+      selectedMood: selectedMood ?? this.selectedMood,
+      skippedRecipeIds: skippedRecipeIds ?? this.skippedRecipeIds,
+      shownRecipeIds: shownRecipeIds ?? this.shownRecipeIds,
+      shuffleSeed: shuffleSeed ?? this.shuffleSeed,
       currentOffset: currentOffset ?? this.currentOffset,
       activeBudget: activeBudget ?? this.activeBudget,
       errorMessage: errorMessage,
