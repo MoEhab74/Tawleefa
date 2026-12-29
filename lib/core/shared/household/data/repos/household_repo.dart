@@ -17,6 +17,7 @@ abstract class HouseholdRepo {
   Future<Either<ErrorModel, HouseholdModel>> saveHouseholdSetup({
     required String name,
     required int familySize,
+    List<String> memberNames = const [],
     required double dailyBudget,
     required List<String> preferredCategories,
     required List<String> dislikedIngredientIds,

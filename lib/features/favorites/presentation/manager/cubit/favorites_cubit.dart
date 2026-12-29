@@ -52,9 +52,8 @@ class FavoritesCubit extends Cubit<FavoritesState> {
       emit(state.copyWith(household: updatedHousehold));
       return;
     }
-    final pantryResult = await kitchenRepo.getPantryItems();
+    final pantryItems = await kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
-    final pantryItems = pantryResult.getOrElse(() => const []);
     final recipes = state.favorites.map((e) => e.recipe).toList();
     final evaluated = recommendationEngine.evaluateRecipes(
       recipes: recipes,
@@ -66,22 +65,18 @@ class FavoritesCubit extends Cubit<FavoritesState> {
 
   Future<void> _refreshPantry() async {
     if (isClosed || state.favorites.isEmpty) return;
-    final pantryResult = await kitchenRepo.getPantryItems();
+    // Read straight from Drift (0ms) — KitchenRepo already updated it before notifying.
+    final pantryItems = await kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
 
-    pantryResult.fold(
-      (_) {},
-      (pantryItems) {
-        final household = state.household ?? const HouseholdModel(id: '');
-        final recipes = state.favorites.map((e) => e.recipe).toList();
-        final evaluated = recommendationEngine.evaluateRecipes(
-          recipes: recipes,
-          household: household,
-          pantryItems: pantryItems,
-        );
-        emit(state.copyWith(favorites: evaluated));
-      },
+    final household = state.household ?? const HouseholdModel(id: '');
+    final recipes = state.favorites.map((e) => e.recipe).toList();
+    final evaluated = recommendationEngine.evaluateRecipes(
+      recipes: recipes,
+      household: household,
+      pantryItems: pantryItems,
     );
+    emit(state.copyWith(favorites: evaluated));
   }
 
   void _onFavoriteChanged(FavoriteChangeEvent event) {

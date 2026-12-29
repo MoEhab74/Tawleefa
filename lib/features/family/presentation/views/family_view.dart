@@ -206,9 +206,11 @@ class _FamilyViewState extends State<FamilyView> {
                                             const ValueKey('family_voting_tab'),
                                         candidates: familyState.candidates,
                                         totalVoters: household.familySize,
+                                        memberNames: household.memberNames,
                                         onVoteTap: (id) => familyCubit.castVote(
                                           id,
                                           familySize: household.familySize,
+                                          memberNames: household.memberNames,
                                         ),
                                         onConfirmWinnerTap:
                                             familyCubit.confirmWinner,
@@ -222,6 +224,7 @@ class _FamilyViewState extends State<FamilyView> {
                                     key: const ValueKey('family_profile_tab'),
                                     householdName: household.name,
                                     familySize: household.familySize,
+                                    memberNames: household.memberNames,
                                     dailyBudget: household.dailyBudget.round(),
                                     allCategories: FamilyView._allCategories,
                                     selectedCategories:
@@ -246,6 +249,11 @@ class _FamilyViewState extends State<FamilyView> {
                                     onFamilySizeChanged: (value) =>
                                         familyCubit.updateFamilySize(
                                       value,
+                                      householdCubit,
+                                    ),
+                                    onMemberNamesChanged: (names) =>
+                                        familyCubit.updateMemberNames(
+                                      names,
                                       householdCubit,
                                     ),
                                     onBudgetChanged: (value) =>

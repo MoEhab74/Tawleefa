@@ -18,6 +18,12 @@ class FavoritesRepoImpl implements FavoritesRepo {
 
   final _changesController = StreamController<FavoriteChangeEvent>.broadcast();
 
+  String? _cachedFavIdsUserId;
+  Set<String>? _cachedFavIds;
+  DateTime? _cachedFavIdsAt;
+  Future<Either<ErrorModel, Set<String>>>? _inFlightFavIds;
+  static const _favIdsCacheTtl = Duration(seconds: 30);
+
   FavoritesRepoImpl({
     required this.supabaseClient,
     required this.appDatabase,
@@ -33,16 +39,42 @@ class FavoritesRepoImpl implements FavoritesRepo {
 
   @override
   Future<Either<ErrorModel, Set<String>>> getFavoriteRecipeIds() async {
+    final userId = _userId;
+    if (userId == null) return const Right({});
+
+    if (_cachedFavIdsUserId == userId &&
+        _cachedFavIds != null &&
+        _cachedFavIdsAt != null &&
+        DateTime.now().difference(_cachedFavIdsAt!) < _favIdsCacheTtl) {
+      return Right(Set<String>.of(_cachedFavIds!));
+    }
+
     // 1) If offline, read immediately from Drift (0ms, no Supabase warnings!)
     if (!await connectivityService.isConnected) {
       final cached = await appDatabase.getAllCachedFavorites();
       return Right(cached.map((e) => e.recipeId).toSet());
     }
-    //
-    try {
-      final userId = _userId;
-      if (userId == null) return const Right({});
 
+    if (_inFlightFavIds != null && _cachedFavIdsUserId == userId) {
+      return _inFlightFavIds!;
+    }
+
+    _cachedFavIdsUserId = userId;
+    final future = _fetchFavoriteRecipeIds(userId);
+    _inFlightFavIds = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightFavIds, future)) {
+        _inFlightFavIds = null;
+      }
+    }
+  }
+
+  Future<Either<ErrorModel, Set<String>>> _fetchFavoriteRecipeIds(
+    String userId,
+  ) async {
+    try {
       final response = await supabaseClient
           .from('favorites')
           .select('recipe_id')
@@ -52,7 +84,9 @@ class FavoritesRepoImpl implements FavoritesRepo {
           .map((e) => e['recipe_id'] as String)
           .toSet();
 
-      return Right(ids);
+      _cachedFavIds = ids;
+      _cachedFavIdsAt = DateTime.now();
+      return Right(Set<String>.of(ids));
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
     } catch (_) {
@@ -100,7 +134,11 @@ class FavoritesRepoImpl implements FavoritesRepo {
       }).toList();
       await appDatabase.replaceAllFavorites(companions);
 
-      return Right(rawRecipes.map(RecipeModel.fromJson).toList());
+      final models = rawRecipes.map(RecipeModel.fromJson).toList();
+      _cachedFavIdsUserId = userId;
+      _cachedFavIds = models.map((r) => r.id).toSet();
+      _cachedFavIdsAt = DateTime.now();
+      return Right(models);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
     } catch (_) {
@@ -136,7 +174,15 @@ class FavoritesRepoImpl implements FavoritesRepo {
       return const Left(ErrorModel(errorMessage: 'يرجى تسجيل الدخول أولاً.'));
     }
 
-    // 1) Local-first update in Drift + notify listeners immediately
+    // 1) Local-first update in Drift + memory cache + notify listeners immediately
+    if (_cachedFavIdsUserId == userId && _cachedFavIds != null) {
+      if (isCurrentlyFavorite) {
+        _cachedFavIds!.remove(recipeId);
+      } else {
+        _cachedFavIds!.add(recipeId);
+      }
+      _cachedFavIdsAt = DateTime.now();
+    }
     if (isCurrentlyFavorite) {
       await appDatabase.deleteCachedFavorite(recipeId);
     } else if (recipe != null) {

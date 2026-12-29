@@ -16,6 +16,7 @@ class FamilyVotingCandidateUi {
     required this.title,
     required this.subtitle,
     required this.votes,
+    this.voterNames = const [],
     required this.recipe,
   });
 
@@ -23,14 +24,19 @@ class FamilyVotingCandidateUi {
   final String title;
   final String subtitle;
   final int votes;
+  final List<String> voterNames;
   final RecipeModel recipe;
 
-  FamilyVotingCandidateUi copyWith({int? votes}) {
+  FamilyVotingCandidateUi copyWith({
+    int? votes,
+    List<String>? voterNames,
+  }) {
     return FamilyVotingCandidateUi(
       id: id,
       title: title,
       subtitle: subtitle,
       votes: votes ?? this.votes,
+      voterNames: voterNames ?? this.voterNames,
       recipe: recipe,
     );
   }
@@ -41,6 +47,7 @@ class FamilyVotingSection extends StatelessWidget {
     super.key,
     required this.candidates,
     required this.totalVoters,
+    this.memberNames = const [],
     required this.onVoteTap,
     required this.onConfirmWinnerTap,
     required this.onResetTap,
@@ -50,6 +57,7 @@ class FamilyVotingSection extends StatelessWidget {
 
   final List<FamilyVotingCandidateUi> candidates;
   final int totalVoters;
+  final List<String> memberNames;
   final ValueChanged<String> onVoteTap;
   final VoidCallback onConfirmWinnerTap;
   final VoidCallback onResetTap;
@@ -74,6 +82,7 @@ class FamilyVotingSection extends StatelessWidget {
         FamilyVotingStatusCard(
           votedCount: totalVotes,
           totalVoters: totalVoters,
+          memberNames: memberNames,
           leaderName: leader?.title,
         ),
         const AppSizedBox(height: 14),
@@ -93,6 +102,7 @@ class FamilyVotingSection extends StatelessWidget {
               title: item.title,
               subtitle: item.subtitle,
               votes: item.votes,
+              voterNames: item.voterNames,
               sharePercent: share,
               isLeader: isLeader,
               isVotingDone: isVotingDone,

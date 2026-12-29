@@ -13,6 +13,7 @@ class FamilyVotingCandidateCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.votes,
+    this.voterNames = const [],
     required this.sharePercent,
     required this.isLeader,
     required this.isVotingDone,
@@ -22,6 +23,7 @@ class FamilyVotingCandidateCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final int votes;
+  final List<String> voterNames;
   final int sharePercent;
   final bool isLeader;
   final bool isVotingDone;
@@ -164,6 +166,54 @@ class FamilyVotingCandidateCard extends StatelessWidget {
               ),
             ],
           ),
+          if (voterNames.isNotEmpty) ...[
+            const AppSizedBox(height: 10),
+            Wrap(
+              spacing: 6.w,
+              runSpacing: 6.h,
+              children: voterNames.map((voter) {
+                return Container(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 9.w,
+                    vertical: 4.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isLeader
+                        ? context.oliveBadgeBg
+                        : context.softSurface,
+                    borderRadius: BorderRadius.circular(100.r),
+                    border: Border.all(
+                      color: isLeader
+                          ? context.oliveBadgeText.withValues(alpha: 0.25)
+                          : context.cardBorder,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.person_rounded,
+                        size: 12.sp,
+                        color: isLeader
+                            ? context.oliveBadgeText
+                            : context.accentPrimary,
+                      ),
+                      const AppSizedBox(width: 4),
+                      Text(
+                        voter,
+                        style: AppTextStyles.semiBold12.copyWith(
+                          fontSize: 11.sp,
+                          color: isLeader
+                              ? context.oliveBadgeText
+                              : context.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );

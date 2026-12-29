@@ -16,6 +16,7 @@ class FamilyProfileSection extends StatelessWidget {
     super.key,
     required this.householdName,
     required this.familySize,
+    required this.memberNames,
     required this.dailyBudget,
     required this.allCategories,
     required this.selectedCategories,
@@ -26,6 +27,7 @@ class FamilyProfileSection extends StatelessWidget {
     required this.isLightTheme,
     required this.onHouseholdNameChanged,
     required this.onFamilySizeChanged,
+    required this.onMemberNamesChanged,
     required this.onBudgetChanged,
     required this.onToggleCategory,
     required this.onEditDislikedTap,
@@ -39,6 +41,7 @@ class FamilyProfileSection extends StatelessWidget {
 
   final String householdName;
   final int familySize;
+  final List<String> memberNames;
   final int dailyBudget;
   final List<String> allCategories;
   final Set<String> selectedCategories;
@@ -49,6 +52,7 @@ class FamilyProfileSection extends StatelessWidget {
   final bool isLightTheme;
   final ValueChanged<String> onHouseholdNameChanged;
   final ValueChanged<int> onFamilySizeChanged;
+  final ValueChanged<List<String>> onMemberNamesChanged;
   final ValueChanged<int> onBudgetChanged;
   final ValueChanged<String> onToggleCategory;
   final VoidCallback onEditDislikedTap;
@@ -68,9 +72,11 @@ class FamilyProfileSection extends StatelessWidget {
         FamilyBasicsCard(
           householdName: householdName,
           familySize: familySize,
+          memberNames: memberNames,
           dailyBudget: dailyBudget,
           onHouseholdNameChanged: onHouseholdNameChanged,
           onFamilySizeChanged: onFamilySizeChanged,
+          onMemberNamesChanged: onMemberNamesChanged,
           onBudgetChanged: onBudgetChanged,
         ),
         const AppSizedBox(height: 14),

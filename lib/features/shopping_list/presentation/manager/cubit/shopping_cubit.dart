@@ -75,18 +75,24 @@ class ShoppingCubit extends Cubit<ShoppingState> {
       clearFeedback: true,
     ));
 
-    final Set<String> movedIds = {};
-    for (final item in checkedItems) {
-      final res = await kitchenRepo.addPantryItem(
-        ingredientId: item.ingredientId,
-        quantity: item.quantity,
-        unit: item.unit,
-        storageLocation: _defaultStorageLocation(item.category),
-      );
-      res.fold((_) {}, (_) => movedIds.add(item.ingredientId));
-    }
+    final batchInputs = checkedItems
+        .map(
+          (item) => PantryBatchItemInput(
+            ingredientId: item.ingredientId,
+            quantity: item.quantity,
+            unit: item.unit,
+            storageLocation: _defaultStorageLocation(item.category),
+          ),
+        )
+        .toList();
 
+    final batchRes = await kitchenRepo.addPantryItemsBatch(batchInputs);
     if (isClosed) return;
+
+    final movedIds = batchRes.fold<Set<String>>(
+      (_) => const {},
+      (ids) => ids,
+    );
 
     if (movedIds.isEmpty) {
       emit(state.copyWith(

@@ -122,36 +122,32 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> _refreshPantry() async {
     if (isClosed || state.allRecipes.isEmpty) return;
-    final pantryResult = await kitchenRepo.getPantryItems();
+    // Read straight from Drift (0ms) — KitchenRepo already updated it before notifying.
+    final pantryItems = await kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
 
-    pantryResult.fold(
-      (_) {},
-      (pantryItems) {
-        final household = state.household ?? const HouseholdModel(id: '');
-        final recommendations = recommendationEngine.recommend(
-          allRecipes: state.allRecipes,
-          household: household,
-          pantryItems: pantryItems,
-          recentMealLogRecipeIds: state.recentMealLogIds,
-          budgetOverride: state.activeBudget,
-        );
+    final household = state.household ?? const HouseholdModel(id: '');
+    final recommendations = recommendationEngine.recommend(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: pantryItems,
+      recentMealLogRecipeIds: state.recentMealLogIds,
+      budgetOverride: state.activeBudget,
+    );
 
-        emit(
-          state.copyWith(
-            pantryItems: pantryItems,
-            recommendedRecipes: recommendations,
-            currentOffset: 0,
-          ),
-        );
+    emit(
+      state.copyWith(
+        pantryItems: pantryItems,
+        recommendedRecipes: recommendations,
+        currentOffset: 0,
+      ),
+    );
 
-        _syncNotifications(
-          household: household,
-          allRecipes: state.allRecipes,
-          pantryItems: pantryItems,
-          recentMealLogRecipeIds: state.recentMealLogIds,
-        );
-      },
+    _syncNotifications(
+      household: household,
+      allRecipes: state.allRecipes,
+      pantryItems: pantryItems,
+      recentMealLogRecipeIds: state.recentMealLogIds,
     );
   }
 

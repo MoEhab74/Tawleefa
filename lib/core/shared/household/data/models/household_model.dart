@@ -2,6 +2,7 @@ class HouseholdModel {
   final String id;
   final String name;
   final int familySize;
+  final List<String> memberNames;
   final double dailyBudget;
   final List<String> preferredCategories;
   final List<String> dislikedIngredientIds;
@@ -15,6 +16,7 @@ class HouseholdModel {
     required this.id,
     this.name = 'بيتنا',
     this.familySize = 4,
+    this.memberNames = const [],
     this.dailyBudget = 150,
     this.preferredCategories = const [],
     this.dislikedIngredientIds = const [],
@@ -25,11 +27,37 @@ class HouseholdModel {
     this.updatedAt,
   });
 
+  /// Returns the trimmed custom name for the member at 0-based [index],
+  /// or `null` if none is stored for that slot.
+  String? memberNameAt(int index) {
+    if (index < 0 || index >= memberNames.length) return null;
+    final trimmed = memberNames[index].trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Normalizes a raw list of member names to fit [size]: trims whitespace,
+  /// truncates beyond [size], and strips trailing empty entries.
+  static List<String> normalizeMemberNames(List<String> raw, int size) {
+    final limit = size.clamp(0, 12);
+    final trimmed = List<String>.generate(
+      raw.length < limit ? raw.length : limit,
+      (i) => raw[i].trim(),
+    );
+    while (trimmed.isNotEmpty && trimmed.last.isEmpty) {
+      trimmed.removeLast();
+    }
+    return trimmed;
+  }
+
   factory HouseholdModel.fromJson(Map<String, dynamic> json) {
     return HouseholdModel(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? 'بيتنا',
       familySize: (json['family_size'] as num?)?.toInt() ?? 4,
+      memberNames: (json['member_names'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       dailyBudget: (json['daily_budget'] as num?)?.toDouble() ?? 150,
       preferredCategories: (json['preferred_categories'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -56,6 +84,7 @@ class HouseholdModel {
       'id': id,
       'name': name,
       'family_size': familySize,
+      'member_names': memberNames,
       'daily_budget': dailyBudget,
       'preferred_categories': preferredCategories,
       'disliked_ingredient_ids': dislikedIngredientIds,
@@ -73,6 +102,7 @@ class HouseholdModel {
     return {
       'name': name.trim(),
       'family_size': familySize,
+      'member_names': normalizeMemberNames(memberNames, familySize),
       'daily_budget': dailyBudget,
       'preferred_categories': preferredCategories,
       'disliked_ingredient_ids': dislikedIngredientIds,
@@ -87,6 +117,7 @@ class HouseholdModel {
     String? id,
     String? name,
     int? familySize,
+    List<String>? memberNames,
     double? dailyBudget,
     List<String>? preferredCategories,
     List<String>? dislikedIngredientIds,
@@ -100,6 +131,7 @@ class HouseholdModel {
       id: id ?? this.id,
       name: name ?? this.name,
       familySize: familySize ?? this.familySize,
+      memberNames: memberNames ?? this.memberNames,
       dailyBudget: dailyBudget ?? this.dailyBudget,
       preferredCategories: preferredCategories ?? this.preferredCategories,
       dislikedIngredientIds:

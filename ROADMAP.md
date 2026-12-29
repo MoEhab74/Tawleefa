@@ -44,4 +44,4 @@
 - [x] Allow editing the **Household Name** in `FamilyBasicsCard`.
 
 ### 7. Forgot Password SMTP Activation (Final Wrap-Up)
-- [ ] Finish Brevo Transactional SMTP activation / fresh `xsmtpsib-...` SMTP key in Supabase → **Emails → SMTP Settings** and end-to-end test the OTP email delivery.
+- [x] Activated Brevo Transactional SMTP (disabled Authorized IPs block, fixed port `587` in Supabase → **Emails → SMTP Settings**, downgraded `pinput` from `^7.0.0` to `^6.0.2` to avoid `material_ui` conflict) and verified end-to-end OTP email delivery.

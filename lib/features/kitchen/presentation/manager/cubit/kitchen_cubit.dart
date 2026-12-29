@@ -28,20 +28,16 @@ class KitchenCubit extends Cubit<KitchenState> {
   }
 
   Future<void> _refreshPantrySilently() async {
-    final pantryResult = await kitchenRepo.getPantryItems();
+    // Read straight from Drift (0ms) — KitchenRepo already updated it before notifying.
+    final pantryItems = await kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
-    pantryResult.fold(
-      (_) {},
-      (pantryItems) {
-        final validCategory = state.selectedCategory == 'الكل' ||
-            pantryItems.any((e) => e.category == state.selectedCategory);
-        emit(state.copyWith(
-          status: KitchenStatus.success,
-          pantryItems: pantryItems,
-          selectedCategory: validCategory ? state.selectedCategory : 'الكل',
-        ));
-      },
-    );
+    final validCategory = state.selectedCategory == 'الكل' ||
+        pantryItems.any((e) => e.category == state.selectedCategory);
+    emit(state.copyWith(
+      status: KitchenStatus.success,
+      pantryItems: pantryItems,
+      selectedCategory: validCategory ? state.selectedCategory : 'الكل',
+    ));
   }
 
   Future<void> loadKitchenData() async {

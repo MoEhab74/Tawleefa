@@ -11,6 +11,17 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
   final _mealLoggedController = StreamController<String>.broadcast();
   final _notesChangedController = StreamController<void>.broadcast();
 
+  String? _cachedNoteIdsUserId;
+  Set<String>? _cachedNoteRecipeIds;
+  DateTime? _cachedNoteIdsAt;
+  Future<Either<ErrorModel, Set<String>>>? _inFlightNoteIds;
+  static const _noteIdsCacheTtl = Duration(seconds: 30);
+
+  void _invalidateNoteIdsCache() {
+    _cachedNoteRecipeIds = null;
+    _cachedNoteIdsAt = null;
+  }
+
   RecipeDetailsRepoImpl({required this.supabaseClient});
 
   @override
@@ -54,10 +65,36 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
 
   @override
   Future<Either<ErrorModel, Set<String>>> getRecipeIdsWithNotes() async {
-    try {
-      final userId = _userId;
-      if (userId == null) return const Right({});
+    final userId = _userId;
+    if (userId == null) return const Right({});
 
+    if (_cachedNoteIdsUserId == userId &&
+        _cachedNoteRecipeIds != null &&
+        _cachedNoteIdsAt != null &&
+        DateTime.now().difference(_cachedNoteIdsAt!) < _noteIdsCacheTtl) {
+      return Right(Set<String>.of(_cachedNoteRecipeIds!));
+    }
+
+    if (_inFlightNoteIds != null && _cachedNoteIdsUserId == userId) {
+      return _inFlightNoteIds!;
+    }
+
+    _cachedNoteIdsUserId = userId;
+    final future = _fetchRecipeIdsWithNotes(userId);
+    _inFlightNoteIds = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightNoteIds, future)) {
+        _inFlightNoteIds = null;
+      }
+    }
+  }
+
+  Future<Either<ErrorModel, Set<String>>> _fetchRecipeIdsWithNotes(
+    String userId,
+  ) async {
+    try {
       final response = await supabaseClient
           .from('cooking_notes')
           .select('recipe_id')
@@ -68,7 +105,9 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
           .whereType<String>()
           .toSet();
 
-      return Right(ids);
+      _cachedNoteRecipeIds = ids;
+      _cachedNoteIdsAt = DateTime.now();
+      return Right(Set<String>.of(ids));
     } catch (_) {
       return const Right({});
     }
@@ -96,6 +135,12 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
           .single();
 
       final saved = CookingNoteModel.fromJson(response);
+      if (_cachedNoteIdsUserId == userId && _cachedNoteRecipeIds != null) {
+        _cachedNoteRecipeIds!.add(recipeId);
+        _cachedNoteIdsAt = DateTime.now();
+      } else {
+        _invalidateNoteIdsCache();
+      }
       _notesChangedController.add(null);
       return Right(saved);
     } on PostgrestException catch (e) {
@@ -119,6 +164,7 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
           .eq('id', noteId)
           .eq('household_id', userId);
 
+      _invalidateNoteIdsCache();
       _notesChangedController.add(null);
       return const Right(null);
     } on PostgrestException catch (e) {

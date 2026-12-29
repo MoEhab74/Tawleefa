@@ -56,18 +56,14 @@ class FamilyCubit extends Cubit<FamilyState> {
 
   Future<void> _refreshPantry() async {
     if (isClosed || _cachedRecipes.isEmpty) return;
-    final pantryRes = await _kitchenRepo.getPantryItems();
+    // Read straight from Drift (0ms) — KitchenRepo already updated it before notifying.
+    final items = await _kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
-    pantryRes.fold(
-      (_) {},
-      (items) {
-        _cachedPantry = items;
-        final household = _cachedHousehold ?? const HouseholdModel(id: '');
-        emit(state.copyWith(
-          candidates: _buildCandidates(household, preserveVotes: true),
-        ));
-      },
-    );
+    _cachedPantry = items;
+    final household = _cachedHousehold ?? const HouseholdModel(id: '');
+    emit(state.copyWith(
+      candidates: _buildCandidates(household, preserveVotes: true),
+    ));
   }
 
   void _onHouseholdChanged(HouseholdModel updated) {
@@ -177,6 +173,9 @@ class FamilyCubit extends Cubit<FamilyState> {
     final existingVotes = preserveVotes
         ? {for (final c in state.candidates) c.id: c.votes}
         : const <String, int>{};
+    final existingVoters = preserveVotes
+        ? {for (final c in state.candidates) c.id: c.voterNames}
+        : const <String, List<String>>{};
 
     return slice.map((item) {
       final costLabel = item.missingCostEgp == 0
@@ -198,6 +197,7 @@ class FamilyCubit extends Cubit<FamilyState> {
         title: item.recipe.nameAr,
         subtitle: '$costLabel • $availabilityLabel',
         votes: existingVotes[item.recipe.id] ?? 0,
+        voterNames: existingVoters[item.recipe.id] ?? const [],
         recipe: item.recipe,
       );
     }).toList();
@@ -213,11 +213,29 @@ class FamilyCubit extends Cubit<FamilyState> {
   }
 
   // Voting logic
-  void castVote(String candidateId, {required int familySize}) {
-    if (state.totalVotes >= familySize) return;
+  void castVote(
+    String candidateId, {
+    required int familySize,
+    List<String> memberNames = const [],
+  }) {
+    final turnIndex = state.totalVotes;
+    if (turnIndex >= familySize) return;
+    final rawName =
+        turnIndex < memberNames.length ? memberNames[turnIndex].trim() : '';
+    final voterLabel = rawName.isNotEmpty
+        ? rawName
+        : LocaleKeys.familyMemberDefaultName.tr(
+            namedArgs: {'number': '${turnIndex + 1}'},
+          );
+
     final updated = state.candidates
         .map(
-          (c) => c.id == candidateId ? c.copyWith(votes: c.votes + 1) : c,
+          (c) => c.id == candidateId
+              ? c.copyWith(
+                  votes: c.votes + 1,
+                  voterNames: [...c.voterNames, voterLabel],
+                )
+              : c,
         )
         .toList();
     emit(state.copyWith(
@@ -228,7 +246,9 @@ class FamilyCubit extends Cubit<FamilyState> {
   }
 
   void resetVotes() {
-    final reset = state.candidates.map((c) => c.copyWith(votes: 0)).toList();
+    final reset = state.candidates
+        .map((c) => c.copyWith(votes: 0, voterNames: const []))
+        .toList();
     emit(state.copyWith(
       candidates: reset,
       clearError: true,
@@ -339,10 +359,31 @@ class FamilyCubit extends Cubit<FamilyState> {
   ) async {
     final current = householdCubit.state.household;
     if (current == null || current.familySize == newSize) return;
+    final normalizedNames =
+        HouseholdModel.normalizeMemberNames(current.memberNames, newSize);
+    if (state.totalVotes > newSize) {
+      resetVotes();
+    }
     await _persistHouseholdUpdate(
-      current.copyWith(familySize: newSize),
+      current.copyWith(familySize: newSize, memberNames: normalizedNames),
       householdCubit,
       recomputeCandidates: true,
+    );
+  }
+
+  Future<void> updateMemberNames(
+    List<String> names,
+    HouseholdCubit householdCubit,
+  ) async {
+    final current = householdCubit.state.household;
+    if (current == null) return;
+    final normalized =
+        HouseholdModel.normalizeMemberNames(names, current.familySize);
+    await _persistHouseholdUpdate(
+      current.copyWith(memberNames: normalized),
+      householdCubit,
+      recomputeCandidates: false,
+      successMessage: LocaleKeys.familyEditMembersSuccess.tr(),
     );
   }
 

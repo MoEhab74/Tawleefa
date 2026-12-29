@@ -86,15 +86,19 @@ class _HouseholdViewState extends State<HouseholdView> {
                   },
                 ),
                 const AppSizedBox(height: 20),
-                BlocSelector<HouseholdSetupCubit, HouseholdSetupState, int>(
-                  selector: (state) => state.familySize,
-                  builder: (context, familySize) {
+                BlocBuilder<HouseholdSetupCubit, HouseholdSetupState>(
+                  buildWhen: (previous, current) =>
+                      previous.familySize != current.familySize ||
+                      previous.memberNames != current.memberNames,
+                  builder: (context, state) {
                     return FamilyInfoCard(
                       nameController: _nameController,
-                      familySize: familySize,
+                      familySize: state.familySize,
+                      memberNames: state.memberNames,
                       onNameChanged: cubit.updateFamilyName,
                       onIncrement: cubit.incrementFamilySize,
                       onDecrement: cubit.decrementFamilySize,
+                      onMemberNameChanged: cubit.updateMemberName,
                     );
                   },
                 ),

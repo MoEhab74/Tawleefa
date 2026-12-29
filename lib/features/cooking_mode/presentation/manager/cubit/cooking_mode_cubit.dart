@@ -161,16 +161,17 @@ class CookingModeCubit extends Cubit<CookingModeState> {
   Future<bool> hasPantryIngredientsForRecipe() async {
     final recipe = state.recipe;
     if (recipe == null) return false;
-    final pantryRes = await kitchenRepo.getPantryItems();
-    return pantryRes.fold(
-      (_) => false,
-      (items) => computePantryDeductions(
-        pantryItems: items,
-        recipeIngredients: recipe.ingredients,
-        baseServings: recipe.baseServings,
-        servings: state.servings,
-      ).isNotEmpty,
-    );
+    var items = await kitchenRepo.getCachedPantryItems();
+    if (items.isEmpty) {
+      final pantryRes = await kitchenRepo.getPantryItems();
+      items = pantryRes.fold((_) => const [], (fetched) => fetched);
+    }
+    return computePantryDeductions(
+      pantryItems: items,
+      recipeIngredients: recipe.ingredients,
+      baseServings: recipe.baseServings,
+      servings: state.servings,
+    ).isNotEmpty;
   }
 
   /// Deducts scaled recipe ingredients from the user's pantry.

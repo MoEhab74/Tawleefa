@@ -42,14 +42,19 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     ));
 
     final householdFuture = householdRepo.getHousehold();
-    final pantryFuture = kitchenRepo.getPantryItems();
+    final pantryFuture = () async {
+      final cached = await kitchenRepo.getCachedPantryItems();
+      if (cached.isNotEmpty) return cached;
+      final res = await kitchenRepo.getPantryItems();
+      return res.getOrElse(() => const <PantryItemModel>[]);
+    }();
     final favoritesFuture = favoritesRepo.getFavoriteRecipeIds();
     final notesFuture = recipeDetailsRepo.getCookingNotes(recipe.id);
     final cookedTodayFuture = recipeDetailsRepo.isCookedToday(recipe.id);
     final shoppingFuture = shoppingRepo.getItems();
 
     final householdRes = await householdFuture;
-    final pantryRes = await pantryFuture;
+    final pantryItems = await pantryFuture;
     final favoritesRes = await favoritesFuture;
     final notesRes = await notesFuture;
     final cookedTodayRes = await cookedTodayFuture;
@@ -69,13 +74,8 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
       );
     }
 
-    Map<String, List<PantryItemModel>> pantryByIngredient = const {};
-    pantryRes.fold(
-      (_) {},
-      (items) {
-        pantryByIngredient = groupPantryByIngredientId(items);
-      },
-    );
+    final Map<String, List<PantryItemModel>> pantryByIngredient =
+        groupPantryByIngredientId(pantryItems);
 
     bool isFav = false;
     favoritesRes.fold(
@@ -262,14 +262,11 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
 
     final deductedCount = deductRes.fold((_) => 0, (count) => count);
     if (deductedCount > 0) {
-      final pantryRes = await kitchenRepo.getPantryItems();
+      final items = await kitchenRepo.getCachedPantryItems();
       if (isClosed) return deductedCount;
-      pantryRes.fold(
-        (_) {},
-        (items) => emit(state.copyWith(
-          pantryByIngredient: groupPantryByIngredientId(items),
-        )),
-      );
+      emit(state.copyWith(
+        pantryByIngredient: groupPantryByIngredientId(items),
+      ));
     }
     return deductedCount;
   }

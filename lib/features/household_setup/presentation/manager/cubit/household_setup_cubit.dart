@@ -43,6 +43,7 @@ class HouseholdSetupCubit extends Cubit<HouseholdSetupState> {
   }
 
   void incrementFamilySize() {
+    if (state.familySize >= 12) return;
     emit(state.copyWith(
       familySize: state.familySize + 1,
       status: HouseholdSetupStatus.initial,
@@ -51,8 +52,27 @@ class HouseholdSetupCubit extends Cubit<HouseholdSetupState> {
 
   void decrementFamilySize() {
     if (state.familySize <= 1) return;
+    final nextSize = state.familySize - 1;
+    final trimmedNames = state.memberNames.length > nextSize
+        ? state.memberNames.sublist(0, nextSize)
+        : state.memberNames;
     emit(state.copyWith(
-      familySize: state.familySize - 1,
+      familySize: nextSize,
+      memberNames: trimmedNames,
+      status: HouseholdSetupStatus.initial,
+    ));
+  }
+
+  void updateMemberName(int index, String name) {
+    if (index < 0 || index >= state.familySize) return;
+    final updated = List<String>.of(state.memberNames);
+    while (updated.length <= index) {
+      updated.add('');
+    }
+    if (updated[index] == name) return;
+    updated[index] = name;
+    emit(state.copyWith(
+      memberNames: updated,
       status: HouseholdSetupStatus.initial,
     ));
   }
@@ -100,6 +120,7 @@ class HouseholdSetupCubit extends Cubit<HouseholdSetupState> {
     final result = await householdRepo.saveHouseholdSetup(
       name: state.familyName.trim(),
       familySize: state.familySize,
+      memberNames: state.memberNames,
       dailyBudget: state.selectedBudget!.toDouble(),
       preferredCategories: state.selectedCategories.toList(),
       dislikedIngredientIds: state.dislikedIngredientIds.toList(),

@@ -48,7 +48,7 @@ class OnBoardingHeroSection extends StatelessWidget {
                 );
               },
               child: Image.asset(
-                Assets.assetsImagesMeal,
+                Assets.assetsImagesOnboardingHero,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               ),

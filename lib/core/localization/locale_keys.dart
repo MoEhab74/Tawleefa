@@ -35,6 +35,12 @@ abstract class LocaleKeys {
   static const familySize = 'family.family_size';
   static const familySizeHint = 'family.family_size_hint';
   static const familyMembersCount = 'family.members_count';
+  static const familyMemberNamesTitle = 'family.member_names_title';
+  static const familyMemberNamesEmptyHint = 'family.member_names_empty_hint';
+  static const familyEditMembersTitle = 'family.edit_members_title';
+  static const familyEditMembersSubtitle = 'family.edit_members_subtitle';
+  static const familyEditMembersSuccess = 'family.edit_members_success';
+  static const familyMemberDefaultName = 'family.member_default_name';
   static const familyDailyBudget = 'family.daily_budget';
   static const familyEgpAmount = 'family.egp_amount';
   static const familyFoodPrefsTitle = 'family.food_prefs_title';
@@ -61,8 +67,10 @@ abstract class LocaleKeys {
   static const familyCancel = 'family.cancel';
   static const familyVotingComplete = 'family.voting_complete';
   static const familyVotingTurn = 'family.voting_turn';
+  static const familyVotingTurnNamed = 'family.voting_turn_named';
   static const familyVotingWinnerPrefix = 'family.voting_winner_prefix';
   static const familyVotingPassPhone = 'family.voting_pass_phone';
+  static const familyVotingPassPhoneNamed = 'family.voting_pass_phone_named';
   static const familyVotedLabel = 'family.voted_label';
   static const familyLeaderBadge = 'family.leader_badge';
   static const familyVoteButton = 'family.vote_button';
@@ -256,6 +264,11 @@ abstract class LocaleKeys {
   static const setupHouseNameLabel = 'setup.house_name_label';
   static const setupHouseNameHint = 'setup.house_name_hint';
   static const setupFamilySizeHint = 'setup.family_size_hint';
+  static const setupMemberNamesTitle = 'setup.member_names_title';
+  static const setupMemberNamesHint = 'setup.member_names_hint';
+  static const setupMemberPlaceholder = 'setup.member_placeholder';
+  static const setupQuickNameDad = 'setup.quick_name_dad';
+  static const setupQuickNameMom = 'setup.quick_name_mom';
   static const setupDailyBudgetTitle = 'setup.daily_budget_title';
   static const setupPickBudgetPlaceholder = 'setup.pick_budget_placeholder';
   static const setupBudgetEgpFull = 'setup.budget_egp_full';

@@ -21,6 +21,12 @@ class HouseholdRepoImpl implements HouseholdRepo {
   final _householdChangesController =
       StreamController<HouseholdModel>.broadcast();
 
+  static const _memoryCacheTtl = Duration(seconds: 5);
+  String? _cachedHouseholdUserId;
+  HouseholdModel? _cachedHousehold;
+  DateTime? _cachedHouseholdAt;
+  Future<Either<ErrorModel, HouseholdModel>>? _inFlightGetHousehold;
+
   HouseholdRepoImpl({
     required this.supabaseClient,
     required this.appDatabase,
@@ -82,6 +88,33 @@ class HouseholdRepoImpl implements HouseholdRepo {
       );
     }
 
+    if (_cachedHouseholdUserId == userId &&
+        _cachedHousehold != null &&
+        _cachedHouseholdAt != null &&
+        DateTime.now().difference(_cachedHouseholdAt!) < _memoryCacheTtl) {
+      return Right(_cachedHousehold!);
+    }
+
+    // Deduplicate concurrent household fetches across startup tabs.
+    if (_inFlightGetHousehold != null && _cachedHouseholdUserId == userId) {
+      return _inFlightGetHousehold!;
+    }
+
+    _cachedHouseholdUserId = userId;
+    final future = _fetchHousehold(userId);
+    _inFlightGetHousehold = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightGetHousehold, future)) {
+        _inFlightGetHousehold = null;
+      }
+    }
+  }
+
+  Future<Either<ErrorModel, HouseholdModel>> _fetchHousehold(
+    String userId,
+  ) async {
     // 1) If offline, return cached household immediately (0ms).
     if (!await connectivityService.isConnected) {
       final cached = await _readCachedHousehold(userId);
@@ -109,6 +142,8 @@ class HouseholdRepoImpl implements HouseholdRepo {
 
       final household = HouseholdModel.fromJson(response);
       await _cacheHousehold(household);
+      _cachedHousehold = household;
+      _cachedHouseholdAt = DateTime.now();
       return Right(household);
     } on PostgrestException catch (e) {
       return Left(
@@ -219,6 +254,7 @@ class HouseholdRepoImpl implements HouseholdRepo {
   Future<Either<ErrorModel, HouseholdModel>> saveHouseholdSetup({
     required String name,
     required int familySize,
+    List<String> memberNames = const [],
     required double dailyBudget,
     required List<String> preferredCategories,
     required List<String> dislikedIngredientIds,
@@ -234,6 +270,7 @@ class HouseholdRepoImpl implements HouseholdRepo {
       id: userId,
       name: name.trim(),
       familySize: familySize,
+      memberNames: HouseholdModel.normalizeMemberNames(memberNames, familySize),
       dailyBudget: dailyBudget,
       preferredCategories: preferredCategories,
       dislikedIngredientIds: dislikedIngredientIds,
@@ -261,6 +298,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
     );
 
     // 1) Update local Drift cache and notify listeners immediately (offline-first).
+    _cachedHouseholdUserId = userId;
+    _cachedHousehold = localUpdated;
+    _cachedHouseholdAt = DateTime.now();
     await _cacheHousehold(localUpdated);
     _householdChangesController.add(localUpdated);
 
@@ -279,6 +319,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
           .single();
 
       final updated = HouseholdModel.fromJson(response);
+      _cachedHouseholdUserId = userId;
+      _cachedHousehold = updated;
+      _cachedHouseholdAt = DateTime.now();
       await _cacheHousehold(updated);
       await appDatabase.deletePendingSyncForRecord(
         tableName: 'households',

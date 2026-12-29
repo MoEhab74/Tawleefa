@@ -5,6 +5,7 @@ enum HouseholdSetupStatus { initial, loading, success, failure }
 class HouseholdSetupState {
   final String familyName;
   final int familySize;
+  final List<String> memberNames;
   final int? selectedBudget;
   final Set<String> selectedCategories;
   final Set<String> dislikedIngredientIds;
@@ -17,6 +18,7 @@ class HouseholdSetupState {
   const HouseholdSetupState({
     this.familyName = '',
     this.familySize = 4,
+    this.memberNames = const [],
     this.selectedBudget,
     this.selectedCategories = const {},
     this.dislikedIngredientIds = const {},
@@ -51,6 +53,7 @@ class HouseholdSetupState {
   HouseholdSetupState copyWith({
     String? familyName,
     int? familySize,
+    List<String>? memberNames,
     int? selectedBudget,
     Set<String>? selectedCategories,
     Set<String>? dislikedIngredientIds,
@@ -63,6 +66,7 @@ class HouseholdSetupState {
     return HouseholdSetupState(
       familyName: familyName ?? this.familyName,
       familySize: familySize ?? this.familySize,
+      memberNames: memberNames ?? this.memberNames,
       selectedBudget: selectedBudget ?? this.selectedBudget,
       selectedCategories: selectedCategories ?? this.selectedCategories,
       dislikedIngredientIds:
