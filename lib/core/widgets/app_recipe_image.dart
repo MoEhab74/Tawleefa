@@ -7,16 +7,20 @@ import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_shimmer.dart';
 
 /// Bounded disk cache manager so recipe photos never bloat app storage.
-class RecipeImageCacheManager {
-  RecipeImageCacheManager._();
+/// Mixes in [ImageCacheManager] so [CachedNetworkImage]'s `maxWidthDiskCache`
+/// resizes images safely on disk without throwing.
+class RecipeImageCacheManager extends CacheManager with ImageCacheManager {
+  static const String _key = 'tadbirrah_recipe_images_v1';
+  static final RecipeImageCacheManager instance = RecipeImageCacheManager._();
 
-  static final CacheManager instance = CacheManager(
-    Config(
-      'tadbirrah_recipe_images_v1',
-      stalePeriod: const Duration(days: 7),
-      maxNrOfCacheObjects: 50,
-    ),
-  );
+  RecipeImageCacheManager._()
+      : super(
+          Config(
+            _key,
+            stalePeriod: const Duration(days: 7),
+            maxNrOfCacheObjects: 50,
+          ),
+        );
 }
 
 /// Displays a recipe's Supabase Storage photo with:

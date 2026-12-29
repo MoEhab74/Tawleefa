@@ -405,6 +405,10 @@ abstract class LocaleKeys {
   static const cookingModeFinishBtn = 'cooking_mode.finish_btn';
   static const cookingModeFinishSuccess = 'cooking_mode.finish_success';
   static const cookingModeLastNotePrefix = 'cooking_mode.last_note_prefix';
+  static const cookingModeExitTitle = 'cooking_mode.exit_title';
+  static const cookingModeExitMessage = 'cooking_mode.exit_message';
+  static const cookingModeExitConfirm = 'cooking_mode.exit_confirm';
+  static const cookingModeExitStay = 'cooking_mode.exit_stay';
 
   // Notification Center keys
   static const notificationsCenterTitle = 'notifications.center_title';

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
@@ -152,11 +153,12 @@ class RecipeCostServingsCard extends StatelessWidget {
                   children: [
                     _StepperButton(
                       icon: Icons.add_rounded,
+                      semanticsLabel: '+',
                       isPrimary: true,
                       onTap: onIncrement,
                     ),
                     Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w),
+                      padding: EdgeInsets.symmetric(horizontal: 8.w),
                       child: Text(
                         LocaleKeys.recipeServingsCount.tr(
                           namedArgs: {'count': '$servings'},
@@ -169,6 +171,7 @@ class RecipeCostServingsCard extends StatelessWidget {
                     ),
                     _StepperButton(
                       icon: Icons.remove_rounded,
+                      semanticsLabel: '-',
                       isPrimary: false,
                       onTap: onDecrement,
                     ),
@@ -185,32 +188,51 @@ class RecipeCostServingsCard extends StatelessWidget {
 
 class _StepperButton extends StatelessWidget {
   final IconData icon;
+  final String semanticsLabel;
   final bool isPrimary;
   final VoidCallback onTap;
 
   const _StepperButton({
     required this.icon,
+    required this.semanticsLabel,
     required this.isPrimary,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(9.r),
-      child: Container(
-        width: 30.w,
-        height: 30.w,
-        decoration: BoxDecoration(
-          color: isPrimary ? AppColors.primary : context.cardBg,
-          borderRadius: BorderRadius.circular(9.r),
-          border: isPrimary ? null : Border.all(color: context.cardBorder),
-        ),
-        child: Icon(
-          icon,
-          size: 16.sp,
-          color: isPrimary ? AppColors.onPrimary : context.textPrimary,
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(11.r),
+          child: SizedBox(
+            width: 40.w,
+            height: 40.w,
+            child: Center(
+              child: Container(
+                width: 32.w,
+                height: 32.w,
+                decoration: BoxDecoration(
+                  color: isPrimary ? AppColors.primary : context.cardBg,
+                  borderRadius: BorderRadius.circular(10.r),
+                  border:
+                      isPrimary ? null : Border.all(color: context.cardBorder),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18.sp,
+                  color: isPrimary ? AppColors.onPrimary : context.textPrimary,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

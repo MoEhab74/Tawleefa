@@ -71,43 +71,39 @@ class FavoriteRecipeCard extends StatelessWidget {
                 children: [
                   AppRecipeImage(imageUrl: recipe.imageUrl),
 
-                  // Match Percentage Badge (Top Start)
+                  // Top Overlay Row: Match % (Start) + Time & Favorite (End)
                   PositionedDirectional(
-                    top: 10.h,
+                    top: 6.h,
                     start: 10.w,
-                    child: GlassBadge(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7.w,
-                            height: 7.w,
-                            decoration: const BoxDecoration(
-                              color: AppColors.tertiaryFixed,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const AppSizedBox(width: 6),
-                          Text(
-                            LocaleKeys.homeMatchFromKitchen.tr(
-                              namedArgs: {'percent': '${item.matchPercent}'},
-                            ),
-                            style: AppTextStyles.semiBold12.copyWith(
-                              color: AppColors.onPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Time Badge + Favorite Button (Top End)
-                  PositionedDirectional(
-                    top: 10.h,
-                    end: 10.w,
+                    end: 6.w,
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        GlassBadge(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7.w,
+                                height: 7.w,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.tertiaryFixed,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const AppSizedBox(width: 6),
+                              Text(
+                                LocaleKeys.homeMatchFromKitchen.tr(
+                                  namedArgs: {'percent': '${item.matchPercent}'},
+                                ),
+                                style: AppTextStyles.semiBold12.copyWith(
+                                  color: AppColors.onPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
                         GlassBadge(
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -131,9 +127,10 @@ class FavoriteRecipeCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const AppSizedBox(width: 6),
+                        SizedBox(width: 2.w),
                         GlassCircleButton(
                           size: 34.w,
+                          semanticsLabel: LocaleKeys.navFavorites.tr(),
                           onTap: onRemoveFavorite,
                           child: Icon(
                             Icons.favorite_rounded,

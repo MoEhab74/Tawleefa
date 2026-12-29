@@ -163,6 +163,7 @@ class KitchenView extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final item = items[index];
                           return KitchenIngredientCard(
+                            key: ValueKey(item.id),
                             name: item.displayName,
                             category: item.category,
                             storageLocation: item.storageLocation,

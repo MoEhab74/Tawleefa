@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
@@ -44,7 +45,7 @@ class HomeMoodSelectorBar extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 38.h,
+      height: 42.h,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsetsDirectional.symmetric(horizontal: 16.w),
@@ -54,42 +55,54 @@ class HomeMoodSelectorBar extends StatelessWidget {
           final item = items[index];
           final isSelected = item.mood == selectedMood;
 
-          return GestureDetector(
-            onTap: () => onMoodSelected(item.mood),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              padding: EdgeInsetsDirectional.symmetric(
-                horizontal: 12.w,
-                vertical: 7.h,
-              ),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : context.cardBg,
-                borderRadius: BorderRadius.circular(100.r),
-                border: Border.all(
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            label: item.label,
+            child: Material(
+              color: isSelected ? AppColors.primary : context.cardBg,
+              shape: StadiumBorder(
+                side: BorderSide(
                   color: isSelected ? AppColors.primary : context.cardBorder,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    item.icon,
-                    size: 15.sp,
-                    color: isSelected
-                        ? AppColors.onPrimary
-                        : context.accentPrimary,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  if (!isSelected) {
+                    HapticFeedback.selectionClick();
+                  }
+                  onMoodSelected(item.mood);
+                },
+                child: Padding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 14.w,
+                    vertical: 9.h,
                   ),
-                  SizedBox(width: 5.w),
-                  Text(
-                    item.label,
-                    style: AppTextStyles.semiBold12.copyWith(
-                      color: isSelected
-                          ? AppColors.onPrimary
-                          : context.textPrimary,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          item.icon,
+                          size: 16.sp,
+                          color: isSelected
+                              ? AppColors.onPrimary
+                              : context.accentPrimary,
+                        ),
+                      ),
+                      SizedBox(width: 6.w),
+                      Text(
+                        item.label,
+                        style: AppTextStyles.semiBold12.copyWith(
+                          color: isSelected
+                              ? AppColors.onPrimary
+                              : context.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           );

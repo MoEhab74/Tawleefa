@@ -223,6 +223,7 @@ class MealHistoryView extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final log = state.logs[index];
                           return MealHistoryCard(
+                            key: ValueKey(log.id),
                             log: log,
                             familySize: state.familySize,
                             hasNote: state.recipeIdsWithNotes

@@ -87,14 +87,14 @@ class MealBudgetSummaryCard extends StatelessWidget {
 
           // Circular budget progress ring
           SizedBox(
-            width: 54.w,
-            height: 54.w,
+            width: 58.w,
+            height: 58.w,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox(
-                  width: 54.w,
-                  height: 54.w,
+                  width: 58.w,
+                  height: 58.w,
                   child: CircularProgressIndicator(
                     value: compliancePercent / 100,
                     strokeWidth: 4.5,
@@ -118,7 +118,7 @@ class MealBudgetSummaryCard extends StatelessWidget {
                     Text(
                       LocaleKeys.mealHistoryBudgetLabel.tr(),
                       style: AppTextStyles.regular12.copyWith(
-                        fontSize: 9.sp,
+                        fontSize: 10.5.sp,
                         color: context.textSecondary,
                         height: 1.0,
                       ),

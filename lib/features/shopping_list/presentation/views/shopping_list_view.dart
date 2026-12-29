@@ -157,6 +157,7 @@ class ShoppingListView extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final item = state.items[index];
                         return ShoppingItemTile(
+                          key: ValueKey(item.ingredientId),
                           item: item,
                           onTap: () => cubit.toggleItem(item.ingredientId),
                           onDelete: () => cubit.removeItem(item.ingredientId),

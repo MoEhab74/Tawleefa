@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
@@ -113,20 +114,29 @@ class KitchenIngredientCard extends StatelessWidget {
                 ),
               ),
               const AppSizedBox(width: 8),
-              Material(
-                color: context.softSurface,
-                borderRadius: BorderRadius.circular(10.r),
-                child: InkWell(
-                  onTap: onDelete,
-                  borderRadius: BorderRadius.circular(10.r),
-                  child: SizedBox(
-                    width: 34.w,
-                    height: 34.w,
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedDelete02,
-                        size: 17.sp,
-                        color: AppColors.outline,
+              Semantics(
+                button: true,
+                label: name,
+                child: Material(
+                  color: context.softSurface,
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: InkWell(
+                    onTap: onDelete == null
+                        ? null
+                        : () {
+                            HapticFeedback.lightImpact();
+                            onDelete!();
+                          },
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: SizedBox(
+                      width: 40.w,
+                      height: 40.w,
+                      child: Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedDelete02,
+                          size: 18.sp,
+                          color: context.textSecondary,
+                        ),
                       ),
                     ),
                   ),
@@ -232,19 +242,28 @@ class KitchenIngredientCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: onIncrement,
-                        borderRadius: BorderRadius.circular(8.r),
-                        child: SizedBox(
-                          width: 30.w,
-                          height: 30.w,
-                          child: Center(
-                            child: Icon(
-                              Icons.add_rounded,
-                              size: 18.sp,
-                              color: context.accentPrimary,
+                    Semantics(
+                      button: true,
+                      label: '+ $name',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: onIncrement == null
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  onIncrement!();
+                                },
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: SizedBox(
+                            width: 40.w,
+                            height: 40.w,
+                            child: Center(
+                              child: Icon(
+                                Icons.add_rounded,
+                                size: 20.sp,
+                                color: context.accentPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -259,19 +278,28 @@ class KitchenIngredientCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: onDecrement,
-                        borderRadius: BorderRadius.circular(8.r),
-                        child: SizedBox(
-                          width: 30.w,
-                          height: 30.w,
-                          child: Center(
-                            child: Icon(
-                              Icons.remove_rounded,
-                              size: 18.sp,
-                              color: context.textSecondary,
+                    Semantics(
+                      button: true,
+                      label: '- $name',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: onDecrement == null
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  onDecrement!();
+                                },
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: SizedBox(
+                            width: 40.w,
+                            height: 40.w,
+                            child: Center(
+                              child: Icon(
+                                Icons.remove_rounded,
+                                size: 20.sp,
+                                color: context.textSecondary,
+                              ),
                             ),
                           ),
                         ),

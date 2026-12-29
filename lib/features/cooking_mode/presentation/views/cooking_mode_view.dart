@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/functions/animated_snack_bar.dart';
@@ -89,8 +90,33 @@ class CookingModeView extends StatelessWidget {
         }
 
         final currentNum = state.currentStepIndex + 1;
+        final hasActiveProgress = !state.isCompleted &&
+            (state.isTimerRunning || state.currentStepIndex > 0);
 
-        return Scaffold(
+        Future<void> handleExitAttempt() async {
+          if (!hasActiveProgress) {
+            Navigator.of(context).pop();
+            return;
+          }
+          final leave = await showAppWarningDialog(
+            context,
+            title: LocaleKeys.cookingModeExitTitle.tr(),
+            message: LocaleKeys.cookingModeExitMessage.tr(),
+            confirmText: LocaleKeys.cookingModeExitConfirm.tr(),
+            cancelText: LocaleKeys.cookingModeExitStay.tr(),
+          );
+          if (leave == true && context.mounted) {
+            Navigator.of(context).pop();
+          }
+        }
+
+        return PopScope(
+          canPop: !hasActiveProgress,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            handleExitAttempt();
+          },
+          child: Scaffold(
           backgroundColor: context.scaffoldBg,
           body: SafeArea(
             bottom: false,
@@ -108,11 +134,11 @@ class CookingModeView extends StatelessWidget {
                           side: BorderSide(color: context.cardBorder),
                         ),
                         child: InkWell(
-                          onTap: () => Navigator.of(context).maybePop(),
+                          onTap: handleExitAttempt,
                           customBorder: const CircleBorder(),
                           child: SizedBox(
-                            width: 38.w,
-                            height: 38.w,
+                            width: 42.w,
+                            height: 42.w,
                             child: Icon(
                               Icons.arrow_back_ios_new_rounded,
                               size: 16.sp,
@@ -207,7 +233,10 @@ class CookingModeView extends StatelessWidget {
                             end: idx == state.totalSteps - 1 ? 0 : 6.w,
                           ),
                           child: InkWell(
-                            onTap: () => cubit.goToStep(idx),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              cubit.goToStep(idx);
+                            },
                             borderRadius: BorderRadius.circular(12.r),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
@@ -376,6 +405,7 @@ class CookingModeView extends StatelessWidget {
               ),
             ),
           ),
+        ),
         );
       },
     );

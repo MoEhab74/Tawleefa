@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 
@@ -52,11 +53,14 @@ class GlassBadge extends StatelessWidget {
 }
 
 /// Sleek frosted smoked-glass circular icon button for photo overlays.
+/// Automatically expands its invisible hit area to >= 44dp for mobile
+/// accessibility while preserving the sleek visual circle size.
 class GlassCircleButton extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget child;
   final double? size;
   final bool enableBlur;
+  final String? semanticsLabel;
 
   const GlassCircleButton({
     super.key,
@@ -64,37 +68,58 @@ class GlassCircleButton extends StatelessWidget {
     required this.child,
     this.size,
     this.enableBlur = false,
+    this.semanticsLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final dim = size ?? 36.w;
-    final button = Material(
-      color:
-          AppColors.roastedEspresso.withValues(alpha: enableBlur ? 0.54 : 0.68),
-      shape: CircleBorder(
-        side: BorderSide(
+    final hitDim = dim < 44 ? 44.0 : dim;
+
+    final visualCircle = Container(
+      width: dim,
+      height: dim,
+      decoration: BoxDecoration(
+        color: AppColors.roastedEspresso
+            .withValues(alpha: enableBlur ? 0.54 : 0.68),
+        shape: BoxShape.circle,
+        border: Border.all(
           color: AppColors.onPrimary.withValues(alpha: 0.24),
           width: 1,
         ),
       ),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: dim,
-          height: dim,
-          child: Center(child: child),
-        ),
-      ),
+      child: Center(child: child),
     );
 
-    if (!enableBlur) return button;
+    final decorated = enableBlur
+        ? ClipOval(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: visualCircle,
+            ),
+          )
+        : visualCircle;
 
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: button,
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: semanticsLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  onTap!();
+                },
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: hitDim,
+            height: hitDim,
+            child: Center(child: decorated),
+          ),
+        ),
       ),
     );
   }

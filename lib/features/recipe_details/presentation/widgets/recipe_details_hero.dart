@@ -67,6 +67,8 @@ class RecipeDetailsHero extends StatelessWidget {
                 children: [
                   GlassCircleButton(
                     size: 38.w,
+                    semanticsLabel: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
                     onTap: onBackTap,
                     child: Icon(
                       Icons.arrow_back_ios_new_rounded,
@@ -76,6 +78,7 @@ class RecipeDetailsHero extends StatelessWidget {
                   ),
                   GlassCircleButton(
                     size: 38.w,
+                    semanticsLabel: LocaleKeys.navFavorites.tr(),
                     onTap: onFavoriteTap,
                     child: Icon(
                       isFavorite

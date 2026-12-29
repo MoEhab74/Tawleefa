@@ -16,6 +16,9 @@ class AppTextFormField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int maxLines;
   final FocusNode? focusNode;
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const AppTextFormField({
     super.key,
@@ -31,6 +34,9 @@ class AppTextFormField extends StatelessWidget {
     this.onChanged,
     this.maxLines = 1,
     this.focusNode,
+    this.autofillHints,
+    this.textInputAction,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -43,6 +49,9 @@ class AppTextFormField extends StatelessWidget {
       focusNode: focusNode,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onFieldSubmitted: onFieldSubmitted,
       validator: validator,
       enabled: enabled,
       onChanged: onChanged,

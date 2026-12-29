@@ -387,7 +387,11 @@
     "next_btn": "Next Step",
     "finish_btn": "Finished Cooking — Bon Appétit!",
     "finish_success": "Well done! Logged \"{name}\" in today's meal history ✓",
-    "last_note_prefix": "Your note from last time:"
+    "last_note_prefix": "Your note from last time:",
+    "exit_title": "Leave Cooking Mode?",
+    "exit_message": "Your active timer and step progress will reset if you leave now.",
+    "exit_confirm": "Leave",
+    "exit_stay": "Keep Cooking"
   },
   "notifications": {
     "center_title": "Notification Center",

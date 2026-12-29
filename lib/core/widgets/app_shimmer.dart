@@ -46,6 +46,11 @@ class _AppShimmerState extends State<AppShimmer>
 
   @override
   Widget build(BuildContext context) {
+    // Respect OS reduced-motion accessibility preference
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final resolvedBase = widget.baseColor ??
         (context.isDarkMode ? const Color(0xFF3B2D28) : AppColors.shimmerBase);
