@@ -89,90 +89,87 @@ class CustomBottomNavBar extends StatelessWidget {
                         button: true,
                         selected: isSelected,
                         label: label,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            onTap: () {
-                              if (!isSelected) {
-                                HapticFeedback.selectionClick();
-                              }
-                              onTap(index);
-                            },
-                            borderRadius: BorderRadius.circular(24.r),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              margin: EdgeInsets.symmetric(
-                                horizontal: 3.w,
-                                vertical: 6.h,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(24.r),
-                                gradient: isSelected
-                                    ? LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: isDark
-                                            ? [
-                                                AppColors.inversePrimary
-                                                    .withValues(alpha: 0.20),
-                                                AppColors.inversePrimary
-                                                    .withValues(alpha: 0.08),
-                                              ]
-                                            : [
-                                                AppColors.primary
-                                                    .withValues(alpha: 0.14),
-                                                AppColors.primary
-                                                    .withValues(alpha: 0.05),
-                                              ],
-                                      )
-                                    : null,
-                                border: isSelected
-                                    ? Border.all(
-                                        color: isDark
-                                            ? AppColors.inversePrimary
-                                                .withValues(alpha: 0.28)
-                                            : AppColors.primary
-                                                .withValues(alpha: 0.22),
-                                        width: 1,
-                                      )
-                                    : null,
-                                boxShadow: isSelected
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.primary
-                                              .withValues(alpha: 0.08),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ExcludeSemantics(
-                                    child: HugeIcon(
-                                      icon: item.icon,
-                                      size: 22.sp,
-                                      color: color,
-                                    ),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (!isSelected) {
+                              HapticFeedback.selectionClick();
+                            }
+                            onTap(index);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            margin: EdgeInsets.symmetric(
+                              horizontal: 3.w,
+                              vertical: 6.h,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24.r),
+                              gradient: isSelected
+                                  ? LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: isDark
+                                          ? [
+                                              AppColors.inversePrimary
+                                                  .withValues(alpha: 0.20),
+                                              AppColors.inversePrimary
+                                                  .withValues(alpha: 0.08),
+                                            ]
+                                          : [
+                                              AppColors.primary
+                                                  .withValues(alpha: 0.14),
+                                              AppColors.primary
+                                                  .withValues(alpha: 0.05),
+                                            ],
+                                    )
+                                  : null,
+                              border: isSelected
+                                  ? Border.all(
+                                      color: isDark
+                                          ? AppColors.inversePrimary
+                                              .withValues(alpha: 0.28)
+                                          : AppColors.primary
+                                              .withValues(alpha: 0.22),
+                                      width: 1,
+                                    )
+                                  : null,
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.08),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                ExcludeSemantics(
+                                  child: HugeIcon(
+                                    icon: item.icon,
+                                    size: 22.sp,
+                                    color: color,
                                   ),
-                                  SizedBox(height: 3.h),
-                                  Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.semiBold12.copyWith(
-                                      fontSize: 11.sp,
-                                      color: color,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
+                                ),
+                                SizedBox(height: 3.h),
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.semiBold12.copyWith(
+                                    fontSize: 11.sp,
+                                    color: color,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

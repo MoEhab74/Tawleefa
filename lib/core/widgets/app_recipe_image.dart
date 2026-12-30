@@ -36,12 +36,14 @@ class AppRecipeImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.fallback,
     this.memCacheWidth = 720,
+    this.fadeInDuration = const Duration(milliseconds: 160),
   });
 
   final String? imageUrl;
   final BoxFit fit;
   final Widget? fallback;
   final int memCacheWidth;
+  final Duration fadeInDuration;
 
   static const String _defaultAsset = 'assets/images/meal.jpg';
 
@@ -90,7 +92,11 @@ class AppRecipeImage extends StatelessWidget {
       memCacheWidth: memCacheWidth,
       maxWidthDiskCache: 800,
       fit: fit,
-      fadeInDuration: const Duration(milliseconds: 220),
+      useOldImageOnUrlChange: true,
+      fadeInDuration: fadeInDuration,
+      fadeOutDuration: fadeInDuration == Duration.zero
+          ? Duration.zero
+          : const Duration(milliseconds: 100),
       placeholder: (ctx, _) => _buildLoadingPlaceholder(ctx),
       errorWidget: (_, __, ___) => _buildDefault(),
     );

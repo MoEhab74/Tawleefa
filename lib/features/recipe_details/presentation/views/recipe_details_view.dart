@@ -25,7 +25,12 @@ import 'package:tadbirrah/features/shopping_list/presentation/manager/cubit/shop
 import 'package:tadbirrah/features/shopping_list/presentation/views/shopping_list_view.dart';
 
 class RecipeDetailsView extends StatelessWidget {
-  const RecipeDetailsView({super.key});
+  const RecipeDetailsView({
+    super.key,
+    this.heroTag,
+  });
+
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +60,29 @@ class RecipeDetailsView extends StatelessWidget {
 
         final hasDescription = recipe.descriptionAr != null &&
             recipe.descriptionAr!.trim().isNotEmpty;
+        final routeAnimation = ModalRoute.of(context)?.animation;
+
+        Widget choreographBody(Widget child) {
+          if (routeAnimation == null) return child;
+          return _ChoreographedEntrance(
+            animation: routeAnimation,
+            beginOffset: const Offset(0, 0.08),
+            fadeInterval: const Interval(0.10, 0.92),
+            slideInterval: const Interval(0.05, 1.0),
+            child: child,
+          );
+        }
+
+        Widget choreographBottomBar(Widget child) {
+          if (routeAnimation == null) return child;
+          return _ChoreographedEntrance(
+            animation: routeAnimation,
+            beginOffset: const Offset(0, 1.0),
+            fadeInterval: const Interval(0.18, 1.0),
+            slideInterval: const Interval(0.16, 1.0),
+            child: child,
+          );
+        }
 
         return Scaffold(
           backgroundColor: context.scaffoldBg,
@@ -68,6 +96,7 @@ class RecipeDetailsView extends StatelessWidget {
                   // 1. Hero Image + Floating Back/Favorite + Match & Time Badges
                   RecipeDetailsHero(
                     imageUrl: recipe.imageUrl,
+                    heroTag: heroTag,
                     matchPercent: state.matchPercent,
                     totalMinutes: recipe.totalTimeMin,
                     category: recipe.category,
@@ -77,41 +106,46 @@ class RecipeDetailsView extends StatelessWidget {
                   ),
                   const AppSizedBox(height: 16),
 
-                  // 2. Title & Description
-                  Text(
-                    recipe.nameAr,
-                    style: AppTextStyles.semiBold20.copyWith(
-                      color: context.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (hasDescription) ...[
-                    const AppSizedBox(height: 6),
-                    Text(
-                      recipe.descriptionAr!.trim(),
-                      style: AppTextStyles.regular14.copyWith(
-                        fontSize: 13.sp,
-                        color: context.textSecondary,
-                        height: 1.55,
-                      ),
-                    ),
-                  ],
-                  const AppSizedBox(height: 16),
+                  // 2..5 Details glide UP with the Hero on open and DOWN on pop
+                  choreographBody(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 2. Title & Description
+                        Text(
+                          recipe.nameAr,
+                          style: AppTextStyles.semiBold20.copyWith(
+                            color: context.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (hasDescription) ...[
+                          const AppSizedBox(height: 6),
+                          Text(
+                            recipe.descriptionAr!.trim(),
+                            style: AppTextStyles.regular14.copyWith(
+                              fontSize: 13.sp,
+                              color: context.textSecondary,
+                              height: 1.55,
+                            ),
+                          ),
+                        ],
+                        const AppSizedBox(height: 16),
 
-                  // 3. Cost & Dynamic Serving Scaling Card
-                  RecipeCostServingsCard(
-                    missingCostEgp: state.missingCostEgp,
-                    savedCostEgp: state.savedCostEgp,
-                    availableCount: state.availableRequiredCount,
-                    totalCount: state.totalRequiredCount,
-                    servings: state.servings,
-                    onIncrement: () => cubit.changeServings(1),
-                    onDecrement: () => cubit.changeServings(-1),
-                  ),
-                  const AppSizedBox(height: 16),
+                        // 3. Cost & Dynamic Serving Scaling Card
+                        RecipeCostServingsCard(
+                          missingCostEgp: state.missingCostEgp,
+                          savedCostEgp: state.savedCostEgp,
+                          availableCount: state.availableRequiredCount,
+                          totalCount: state.totalRequiredCount,
+                          servings: state.servings,
+                          onIncrement: () => cubit.changeServings(1),
+                          onDecrement: () => cubit.changeServings(-1),
+                        ),
+                        const AppSizedBox(height: 16),
 
-                  // 4. Ingredients List (Available vs Missing + Substitutes)
-                  RecipeIngredientsCard(
+                        // 4. Ingredients List (Available vs Missing + Substitutes)
+                        RecipeIngredientsCard(
                     state: state,
                     onAddMissingToShoppingTap: () async {
                       if (state.missingCount == 0) {
@@ -187,13 +221,17 @@ class RecipeDetailsView extends StatelessWidget {
                     onAddNote: cubit.addNote,
                     onDeleteNote: cubit.deleteNote,
                   ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
 
-          // 6. Sticky Bottom Action Bar
-          bottomNavigationBar: RecipeBottomActionBar(
+          // 6. Sticky Bottom Action Bar glides UP from bottom edge & DOWN on pop
+          bottomNavigationBar: choreographBottomBar(
+            RecipeBottomActionBar(
             isCookedToday: state.isCookedToday,
             isLoggingMeal: state.isLoggingMeal,
             onCookedTodayTap: () async {
@@ -283,8 +321,68 @@ class RecipeDetailsView extends StatelessWidget {
               }
             },
           ),
+          ),
         );
       },
+    );
+  }
+}
+
+/// Synchronizes the recipe details body and bottom bar with the route's Hero
+/// transition: glides upward & fades in on open, glides downward & fades out on pop.
+class _ChoreographedEntrance extends StatelessWidget {
+  const _ChoreographedEntrance({
+    required this.animation,
+    required this.beginOffset,
+    required this.fadeInterval,
+    required this.slideInterval,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Offset beginOffset;
+  final Interval fadeInterval;
+  final Interval slideInterval;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final slideCurve = CurvedAnimation(
+      parent: animation,
+      curve: Interval(
+        slideInterval.begin,
+        slideInterval.end,
+        curve: Curves.easeOutCubic,
+      ),
+      reverseCurve: Interval(
+        slideInterval.begin,
+        slideInterval.end,
+        curve: Curves.easeInCubic,
+      ),
+    );
+    final fadeCurve = CurvedAnimation(
+      parent: animation,
+      curve: Interval(
+        fadeInterval.begin,
+        fadeInterval.end,
+        curve: Curves.easeOut,
+      ),
+      reverseCurve: Interval(
+        fadeInterval.begin,
+        fadeInterval.end,
+        curve: Curves.easeIn,
+      ),
+    );
+
+    return FadeTransition(
+      opacity: fadeCurve,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: beginOffset,
+          end: Offset.zero,
+        ).animate(slideCurve),
+        child: child,
+      ),
     );
   }
 }

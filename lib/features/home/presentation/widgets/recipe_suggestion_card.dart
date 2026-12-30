@@ -7,10 +7,10 @@ import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_buttom.dart';
-import 'package:tadbirrah/core/widgets/app_recipe_image.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/glass_badge.dart';
 import 'package:tadbirrah/features/home/data/services/recommendation/score_breakdown.dart';
+import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_open_container.dart';
 
 class RecipeSuggestionCard extends StatelessWidget {
   const RecipeSuggestionCard({
@@ -22,6 +22,7 @@ class RecipeSuggestionCard extends StatelessWidget {
     required this.totalIngredientsCount,
     required this.missingCostEgp,
     this.imageUrl,
+    this.heroTag,
     this.rescuedIngredientNames = const [],
     this.reasons = const [],
     this.isFavorite = false,
@@ -37,6 +38,7 @@ class RecipeSuggestionCard extends StatelessWidget {
   final int totalIngredientsCount;
   final int missingCostEgp;
   final String? imageUrl;
+  final String? heroTag;
   final List<String> rescuedIngredientNames;
   final List<RecommendationReason> reasons;
   final bool isFavorite;
@@ -281,7 +283,11 @@ class RecipeSuggestionCard extends StatelessWidget {
   }
 
   Widget _buildRecipeImage() {
-    return AppRecipeImage(imageUrl: imageUrl);
+    return RecipeHeroImage(
+      imageUrl: imageUrl,
+      heroTag: heroTag,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22.r)),
+    );
   }
 }
 

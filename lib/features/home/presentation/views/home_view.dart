@@ -338,6 +338,8 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
               final recipe = item.recipe;
               final isFav = widget.favoriteIds.contains(recipe.id);
 
+              final heroTag = 'home_recipe_${recipe.id}';
+
               return AnimatedBuilder(
                 animation: _pageController,
                 child: RepaintBoundary(
@@ -345,6 +347,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
                     recipe: recipe,
                     initialIsFavorite: isFav,
                     showSidePairings: widget.showSidePairings,
+                    heroTag: heroTag,
                     closedBuilder: (openContainer) => RecipeSuggestionCard(
                       title: recipe.nameAr,
                       matchPercent: item.matchPercent,
@@ -353,6 +356,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
                       totalIngredientsCount: item.totalRequiredCount,
                       missingCostEgp: item.missingCostEgp,
                       imageUrl: recipe.imageUrl,
+                      heroTag: heroTag,
                       rescuedIngredientNames: item.rescuedIngredientNames,
                       reasons: item.reasons,
                       isFavorite: isFav,

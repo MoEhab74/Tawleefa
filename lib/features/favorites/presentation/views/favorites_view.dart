@@ -122,13 +122,16 @@ class FavoritesView extends StatelessWidget {
                             const AppSizedBox(height: 14),
                         itemBuilder: (context, index) {
                           final item = items[index];
+                          final heroTag = 'fav_recipe_${item.recipe.id}';
                           return RecipeOpenContainer(
                             key: ValueKey(item.recipe.id),
                             recipe: item.recipe,
                             initialIsFavorite: true,
+                            heroTag: heroTag,
                             closedBuilder: (openContainer) =>
                                 FavoriteRecipeCard(
                               item: item,
+                              heroTag: heroTag,
                               hasNote: state.recipeIdsWithNotes
                                   .contains(item.recipe.id),
                               onRemoveFavorite: () {

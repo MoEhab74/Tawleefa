@@ -211,6 +211,7 @@ class AuthRepoImpl implements AuthRepo {
   @override
   Future<Either<ErrorModel, void>> deleteAccount() async {
     try {
+      await pushNotificationService.removeCurrentDeviceToken();
       await supabaseClient.rpc('delete_own_account');
 
       try {

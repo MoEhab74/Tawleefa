@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
 import 'package:tadbirrah/features/shopping_list/data/models/shopping_item_model.dart';
 import 'package:tadbirrah/features/shopping_list/data/repos/shopping_repo.dart';
@@ -86,7 +87,10 @@ class ShoppingCubit extends Cubit<ShoppingState> {
         ingredientId: item.ingredientId,
         quantity: normalized.quantity,
         unit: normalized.unit,
-        storageLocation: _defaultStorageLocation(item.category),
+        storageLocation:
+            HouseholdPreferencesHelper.defaultStorageLocationForCategory(
+          item.category,
+        ),
       );
     }).toList();
 
@@ -120,21 +124,5 @@ class ShoppingCubit extends Cubit<ShoppingState> {
         feedbackMessage: successMessageBuilder(movedIds.length),
       )),
     );
-  }
-
-  /// Picks a sensible default kitchen location based on the ingredient category.
-  String _defaultStorageLocation(String category) {
-    switch (category) {
-      case 'لحوم':
-      case 'دواجن':
-      case 'أسماك':
-        return 'الفريزر';
-      case 'أساسيات وبقوليات':
-      case 'زيوت وصلصات':
-      case 'توابل':
-        return 'دولاب الخزين';
-      default:
-        return 'درج الثلاجة';
-    }
   }
 }

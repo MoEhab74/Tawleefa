@@ -7,21 +7,23 @@ import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_buttom.dart';
-import 'package:tadbirrah/core/widgets/app_recipe_image.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/glass_badge.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
+import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_open_container.dart';
 
 class FavoriteRecipeCard extends StatelessWidget {
   const FavoriteRecipeCard({
     super.key,
     required this.item,
+    this.heroTag,
     this.hasNote = false,
     this.onRemoveFavorite,
     this.onViewRecipeTap,
   });
 
   final RecommendedRecipeModel item;
+  final String? heroTag;
   final bool hasNote;
   final VoidCallback? onRemoveFavorite;
   final VoidCallback? onViewRecipeTap;
@@ -69,7 +71,13 @@ class FavoriteRecipeCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AppRecipeImage(imageUrl: recipe.imageUrl),
+                  RecipeHeroImage(
+                    imageUrl: recipe.imageUrl,
+                    heroTag: heroTag,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(22.r),
+                    ),
+                  ),
 
                   // Top Overlay Row: Match % (Start) + Time & Favorite (End)
                   PositionedDirectional(

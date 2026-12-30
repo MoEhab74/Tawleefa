@@ -208,6 +208,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
       recipeId: recipeId,
       isCurrentlyFavorite: true,
     );
+    if (isClosed) return;
 
     result.fold(
       (error) => emit(

@@ -4,7 +4,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
-import 'package:tadbirrah/core/widgets/app_recipe_image.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_open_container.dart';
@@ -69,10 +68,13 @@ class RecipeSidePairingsSection extends StatelessWidget {
                 final recipe = side.recipe;
                 final isReady = side.missingCostEgp == 0;
 
+                final sideHeroTag = 'side_recipe_${recipe.id}';
+
                 return SizedBox(
                   width: 152.w,
                   child: RecipeOpenContainer(
                     recipe: recipe,
+                    heroTag: sideHeroTag,
                     closedBuilder: (openContainer) => InkWell(
                       onTap: openContainer,
                       borderRadius: BorderRadius.circular(16.r),
@@ -88,7 +90,13 @@ class RecipeSidePairingsSection extends StatelessWidget {
                           children: [
                             SizedBox(
                               height: 82.h,
-                              child: AppRecipeImage(imageUrl: recipe.imageUrl),
+                              child: RecipeHeroImage(
+                                imageUrl: recipe.imageUrl,
+                                heroTag: sideHeroTag,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(16.r),
+                                ),
+                              ),
                             ),
                             Expanded(
                               child: Padding(

@@ -108,7 +108,7 @@ void main() {
         ),
       ];
 
-      final engineResult = RecipeRecommendationEngine().evaluateRecipes(
+      final engineResult = const RecipeRecommendationEngine().evaluateRecipes(
         recipes: const [recipe],
         household: household,
         pantryItems: pantry,
@@ -191,7 +191,7 @@ void main() {
         dislikedIngredientIds: ['ing-chili'],
       );
 
-      final ranked = RecipeRecommendationEngine().recommend(
+      final ranked = const RecipeRecommendationEngine().recommend(
         allRecipes: const [expensive, cheaperWithOptionalChili],
         household: household,
         pantryItems: const [],
@@ -352,7 +352,7 @@ void main() {
         preferredCategories: ['اقتصادي'],
       );
 
-      final engine = RecipeRecommendationEngine();
+      const engine = RecipeRecommendationEngine();
       final ranked = engine.recommend(
         allRecipes: const [pastaRecipe, chickenRecipe],
         household: household,

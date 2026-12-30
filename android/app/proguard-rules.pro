@@ -16,8 +16,8 @@
 -keep class org.sqlite.** { *; }
 -keep class io.simolus.sqlite3.** { *; }
 
-# Google Sign-In & Play Services
--keep class com.google.android.gms.** { *; }
+# Google Play Services & Firebase ship their own consumer R8/ProGuard rules.
+# Avoid broad `-keep class com.google.android.gms.** { *; }` so R8 can shrink unused GMS code.
 -dontwarn com.google.android.gms.**
 
 # Flutter optional Play Store Deferred Components (not used unless enabled)

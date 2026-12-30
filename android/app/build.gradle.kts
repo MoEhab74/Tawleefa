@@ -31,6 +31,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Strip 70+ unused Play Services / AndroidX locales from resources.arsc
+        resourceConfigurations += listOf("ar", "en")
     }
 
     buildTypes {
