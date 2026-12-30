@@ -12,6 +12,8 @@ class ScoredRecipeCandidate {
   final int overBudgetAmountEgp;
   final ScoreBreakdown breakdown;
   final bool isFavorite;
+  final bool isSkipped;
+  final bool isRecentlyShown;
 
   const ScoredRecipeCandidate({
     required this.evaluation,
@@ -19,6 +21,8 @@ class ScoredRecipeCandidate {
     required this.overBudgetAmountEgp,
     required this.breakdown,
     required this.isFavorite,
+    this.isSkipped = false,
+    this.isRecentlyShown = false,
   });
 
   double get score => breakdown.total;
@@ -96,10 +100,12 @@ class HybridRecipeScorer {
       // Legacy caller fallback when exact cook dates aren't supplied
       recencyAndSkipPenalty -= 35.0;
     }
-    if (context.skippedRecipeIds.contains(recipe.id)) {
+    final isSkipped = context.skippedRecipeIds.contains(recipe.id);
+    final isRecentlyShown = context.recentlyShownRecipeIds.contains(recipe.id);
+    if (isSkipped) {
       recencyAndSkipPenalty -= 32.0;
     }
-    if (context.recentlyShownRecipeIds.contains(recipe.id)) {
+    if (isRecentlyShown) {
       recencyAndSkipPenalty -= 16.0;
     }
 
@@ -127,6 +133,8 @@ class HybridRecipeScorer {
       overBudgetAmountEgp: overAmount,
       breakdown: breakdown,
       isFavorite: isFavorite,
+      isSkipped: isSkipped,
+      isRecentlyShown: isRecentlyShown,
     );
   }
 
@@ -172,9 +180,12 @@ class HybridRecipeScorer {
   }) {
     final lastDate = tasteProfile.lastCookedAtByRecipe[recipeId];
     if (lastDate == null) return null;
-    final today = DateTime(now.year, now.month, now.day);
-    final cookedDay = DateTime(lastDate.year, lastDate.month, lastDate.day);
-    final diff = today.difference(cookedDay).inDays;
+    final localNow = now.isUtc ? now.toLocal() : now;
+    final localLast = lastDate.isUtc ? lastDate.toLocal() : lastDate;
+    final todayUtc = DateTime.utc(localNow.year, localNow.month, localNow.day);
+    final cookedUtc =
+        DateTime.utc(localLast.year, localLast.month, localLast.day);
+    final diff = todayUtc.difference(cookedUtc).inDays;
     return diff < 0 ? 0 : diff;
   }
 

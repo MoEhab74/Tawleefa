@@ -245,8 +245,9 @@ class RecipeRecommendationEngine {
     );
   }
 
-  /// Finds the best recipe that uses a specific expiring [ingredientId]
-  /// (prefers recipes where it is a required ingredient, highest hybrid score).
+  /// Finds the best recipe that uses a specific expiring [ingredientId].
+  /// Prefers main dishes (`!isSideDish`) where it is a required ingredient,
+  /// falling back to optional or side dishes only if no main dish uses it.
   RecommendedRecipeModel? findBestRescueRecipeForIngredient({
     required String ingredientId,
     required List<RecipeModel> allRecipes,
@@ -257,17 +258,25 @@ class RecipeRecommendationEngine {
     Set<String> favoriteRecipeIds = const {},
     DateTime? now,
   }) {
-    final matchingRequired = allRecipes
+    final allRequired = allRecipes
         .where((r) => r.ingredients
             .any((ing) => !ing.isOptional && ing.ingredientId == ingredientId))
         .toList();
+    final mainRequired = allRequired.where((r) => !r.isSideDish).toList();
 
-    final pool = matchingRequired.isNotEmpty
-        ? matchingRequired
-        : allRecipes
-            .where((r) =>
-                r.ingredients.any((ing) => ing.ingredientId == ingredientId))
-            .toList();
+    final allAny = allRecipes
+        .where((r) =>
+            r.ingredients.any((ing) => ing.ingredientId == ingredientId))
+        .toList();
+    final mainAny = allAny.where((r) => !r.isSideDish).toList();
+
+    final pool = mainRequired.isNotEmpty
+        ? mainRequired
+        : mainAny.isNotEmpty
+            ? mainAny
+            : allRequired.isNotEmpty
+                ? allRequired
+                : allAny;
 
     if (pool.isEmpty) return null;
 

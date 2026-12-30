@@ -2,8 +2,8 @@ import 'package:tadbirrah/features/home/data/services/recommendation/hybrid_reci
 import 'package:tadbirrah/features/home/data/services/recommendation/score_breakdown.dart';
 
 /// Stage 4: MMR-style diversity re-ranker that keeps each 3-card window varied
-/// across categories and primary ingredients, and adds gentle deterministic
-/// freshness when the user refreshes suggestions ([shuffleSeed] > 0).
+/// across categories and primary ingredients, strictly respects user skip &
+/// shuffle-seen freshness tiers, and adds gentle deterministic jitter on refresh.
 class DiversityReranker {
   const DiversityReranker();
 
@@ -22,9 +22,12 @@ class DiversityReranker {
         .toList();
 
     if (primaryPool.isEmpty) {
-      // Fallback: nothing fits even the soft margin — sort cheapest first, then score
+      // Fallback: nothing fits even the soft margin — still respect skip/seen
+      // tiers first, then cheapest cost, then highest hybrid score.
       final fallback = List<ScoredRecipeCandidate>.of(candidates);
       fallback.sort((a, b) {
+        final byTier = _freshnessTier(a).compareTo(_freshnessTier(b));
+        if (byTier != 0) return byTier;
         final byCost =
             a.evaluation.missingCostEgp.compareTo(b.evaluation.missingCostEgp);
         if (byCost != 0) return byCost;
@@ -33,13 +36,65 @@ class DiversityReranker {
       return fallback;
     }
 
-    if (!enableDiversity) {
-      primaryPool.sort(_baseCompare);
-      return primaryPool;
+    // Strict freshness tiers guarantee that:
+    // - Tier 0: Fresh (unseen & unskipped) always appear first on open/shuffle
+    // - Tier 1: Recently shown appear only after unseen recipes are exhausted
+    // - Tier 2: Explicitly skipped ("مش النهارده") always drop to the bottom
+    final tier0Fresh = <ScoredRecipeCandidate>[];
+    final tier1Shown = <ScoredRecipeCandidate>[];
+    final tier2Skipped = <ScoredRecipeCandidate>[];
+
+    for (final c in primaryPool) {
+      switch (_freshnessTier(c)) {
+        case 0:
+          tier0Fresh.add(c);
+          break;
+        case 1:
+          tier1Shown.add(c);
+          break;
+        default:
+          tier2Skipped.add(c);
+          break;
+      }
     }
 
-    final remaining = List<ScoredRecipeCandidate>.of(primaryPool)
-      ..sort(_baseCompare);
+    return [
+      ..._rankPool(
+        tier0Fresh,
+        enableDiversity: enableDiversity,
+        shuffleSeed: shuffleSeed,
+      ),
+      ..._rankPool(
+        tier1Shown,
+        enableDiversity: enableDiversity,
+        shuffleSeed: shuffleSeed,
+      ),
+      ..._rankPool(
+        tier2Skipped,
+        enableDiversity: enableDiversity,
+        shuffleSeed: shuffleSeed,
+      ),
+    ];
+  }
+
+  int _freshnessTier(ScoredRecipeCandidate c) {
+    if (c.isSkipped) return 2;
+    if (c.isRecentlyShown) return 1;
+    return 0;
+  }
+
+  List<ScoredRecipeCandidate> _rankPool(
+    List<ScoredRecipeCandidate> pool, {
+    required bool enableDiversity,
+    required int shuffleSeed,
+  }) {
+    if (pool.isEmpty) return const [];
+    if (!enableDiversity) {
+      final sorted = List<ScoredRecipeCandidate>.of(pool)..sort(_baseCompare);
+      return sorted;
+    }
+
+    final remaining = List<ScoredRecipeCandidate>.of(pool)..sort(_baseCompare);
     final selected = <ScoredRecipeCandidate>[];
 
     while (remaining.isNotEmpty) {

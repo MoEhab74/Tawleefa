@@ -28,12 +28,15 @@ class PantryItemModel {
   String get category => ingredient?.category ?? 'أخرى';
 
   /// Whole-day difference from today (0 = today, 1 = tomorrow, <0 = expired).
+  /// Uses UTC calendar dates so DST transitions never cause off-by-one errors.
   int? daysUntilExpiry([DateTime? reference]) {
     if (expiryDate == null) return null;
     final now = reference ?? DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final exp = DateTime(expiryDate!.year, expiryDate!.month, expiryDate!.day);
-    return exp.difference(today).inDays;
+    final localNow = now.isUtc ? now.toLocal() : now;
+    final todayUtc = DateTime.utc(localNow.year, localNow.month, localNow.day);
+    final expUtc =
+        DateTime.utc(expiryDate!.year, expiryDate!.month, expiryDate!.day);
+    return expUtc.difference(todayUtc).inDays;
   }
 
   bool isExpiredAt([DateTime? reference]) {

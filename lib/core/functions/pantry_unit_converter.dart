@@ -73,15 +73,35 @@ double availablePantryQuantity({
   return total;
 }
 
+double _depletionThresholdForUnit(String unit, double? override) {
+  if (override != null) return override;
+  final canonical = _canonicalUnit(unit);
+  if (canonical == 'kg' || canonical == 'l') return 0.005; // 5g or 5ml
+  if (canonical == 'g' || canonical == 'ml') return 1.0; // 1g or 1ml
+  return 0.05; // discrete units (قطعة / علبة / باكو / حزمة)
+}
+
+double _roundRemainingForUnit(double value, String unit) {
+  final canonical = _canonicalUnit(unit);
+  if (canonical == 'kg' || canonical == 'l') {
+    return double.parse(value.toStringAsFixed(3));
+  }
+  if (canonical == 'g' || canonical == 'ml') {
+    return value.roundToDouble();
+  }
+  return double.parse(value.toStringAsFixed(2));
+}
+
 /// Computes which pantry items should be reduced or removed after cooking
 /// [recipeIngredients] for [servings] (scaled from [baseServings]).
-/// Handles metric unit conversion (`جم`<->`كيلو`, `مل`<->`لتر`).
+/// Handles metric unit conversion (`جم`<->`كيلو`, `مل`<->`لتر`) with
+/// unit-aware depletion thresholds so small kilo/liter jars aren't wiped early.
 List<PantryDeductionPlanItem> computePantryDeductions({
   required List<PantryItemModel> pantryItems,
   required List<RecipeIngredientModel> recipeIngredients,
   required int baseServings,
   required int servings,
-  double depletionThreshold = 0.05,
+  double? depletionThreshold,
   DateTime? referenceTime,
 }) {
   final safeBase = baseServings > 0 ? baseServings : 4;
@@ -97,6 +117,9 @@ List<PantryDeductionPlanItem> computePantryDeductions({
   final remainingById = <String, double>{
     for (final item in pantryItems) item.id: item.quantity,
   };
+  final unitById = <String, String>{
+    for (final item in pantryItems) item.id: item.unit,
+  };
   final touchedIds = <String>[];
 
   for (final recipeIng in recipeIngredients) {
@@ -111,6 +134,8 @@ List<PantryDeductionPlanItem> computePantryDeductions({
       final currentQty = remainingById[pantryItem.id] ?? 0;
       if (currentQty <= 0) continue;
 
+      final threshold =
+          _depletionThresholdForUnit(pantryItem.unit, depletionThreshold);
       final neededInPantryUnit = convertPantryQuantity(
         neededInRecipeUnit,
         fromUnit: recipeIng.unit,
@@ -121,7 +146,7 @@ List<PantryDeductionPlanItem> computePantryDeductions({
         touchedIds.add(pantryItem.id);
       }
 
-      if (currentQty - neededInPantryUnit <= depletionThreshold) {
+      if (currentQty - neededInPantryUnit <= threshold) {
         final consumedInRecipeUnit = convertPantryQuantity(
           currentQty,
           fromUnit: pantryItem.unit,
@@ -130,8 +155,9 @@ List<PantryDeductionPlanItem> computePantryDeductions({
         neededInRecipeUnit -= consumedInRecipeUnit;
         remainingById[pantryItem.id] = 0;
       } else {
-        final left = double.parse(
-          (currentQty - neededInPantryUnit).toStringAsFixed(2),
+        final left = _roundRemainingForUnit(
+          currentQty - neededInPantryUnit,
+          pantryItem.unit,
         );
         remainingById[pantryItem.id] = left;
         neededInRecipeUnit = 0;
@@ -141,9 +167,11 @@ List<PantryDeductionPlanItem> computePantryDeductions({
 
   return touchedIds.map((id) {
     final left = remainingById[id] ?? 0;
+    final threshold =
+        _depletionThresholdForUnit(unitById[id] ?? '', depletionThreshold);
     return PantryDeductionPlanItem(
       pantryItemId: id,
-      newQuantity: left <= depletionThreshold ? null : left,
+      newQuantity: left <= threshold ? null : left,
     );
   }).toList();
 }
