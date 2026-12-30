@@ -15,10 +15,12 @@ import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/family_top_bar.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/home/presentation/manager/cubit/home_cubit.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/edit_budget_bottom_sheet.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_budget_card.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_kitchen_preview_card.dart';
+import 'package:tadbirrah/features/home/presentation/widgets/home_meal_type_bar.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_mood_selector_bar.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/home_quick_actions_row.dart';
 import 'package:tadbirrah/features/home/presentation/widgets/recipe_suggestion_card.dart';
@@ -27,6 +29,19 @@ import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_op
 
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
+
+  String _suggestionsTitleFor(MealType mealType) {
+    switch (mealType) {
+      case MealType.breakfast:
+        return LocaleKeys.homeSuggestionsBreakfast.tr();
+      case MealType.lunch:
+        return LocaleKeys.homeSuggestionsLunch.tr();
+      case MealType.dinner:
+        return LocaleKeys.homeSuggestionsDinner.tr();
+      case MealType.side:
+        return LocaleKeys.homeSuggestionsSide.tr();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +121,7 @@ class HomeView extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  LocaleKeys.homeTodaySuggestions.tr(),
+                                  _suggestionsTitleFor(state.selectedMealType),
                                   style: AppTextStyles.semiBold20.copyWith(
                                     color: context.textPrimary,
                                   ),
@@ -138,6 +153,13 @@ class HomeView extends StatelessWidget {
                         ),
                       ),
                       const AppSizedBox(height: 12),
+
+                      // Meal-Time Selector (Breakfast / Lunch / Dinner / Side)
+                      HomeMealTypeBar(
+                        selectedMealType: state.selectedMealType,
+                        onMealTypeSelected: cubit.selectMealType,
+                      ),
+                      const AppSizedBox(height: 10),
 
                       // Mood Selector Chips (0ms local re-ranking)
                       HomeMoodSelectorBar(

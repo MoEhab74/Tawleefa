@@ -4,6 +4,8 @@ import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 
 abstract class HomeRepo {
+  Stream<List<RecipeModel>> get onRecipesCatalogUpdated;
+
   Future<Either<ErrorModel, List<RecipeModel>>> getAllRecipesWithIngredients();
 
   Future<Either<ErrorModel, Set<String>>> getRecentMealLogIds({int days = 7});

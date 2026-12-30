@@ -35,14 +35,18 @@ double convertPantryQuantity(
   return quantity;
 }
 
-/// Groups non-empty pantry items by their catalog `ingredientId`.
+/// Groups non-empty, non-expired pantry items by their catalog `ingredientId`.
 Map<String, List<PantryItemModel>> groupPantryByIngredientId(
-  List<PantryItemModel> pantryItems,
-) {
+  List<PantryItemModel> pantryItems, {
+  DateTime? referenceTime,
+}) {
   final grouped = <String, List<PantryItemModel>>{};
   for (final item in pantryItems) {
     final id = item.ingredientId;
-    if (id != null && id.isNotEmpty && item.quantity > 0) {
+    if (id != null &&
+        id.isNotEmpty &&
+        item.quantity > 0 &&
+        !item.isExpiredAt(referenceTime)) {
       grouped.putIfAbsent(id, () => []).add(item);
     }
   }
@@ -78,6 +82,7 @@ List<PantryDeductionPlanItem> computePantryDeductions({
   required int baseServings,
   required int servings,
   double depletionThreshold = 0.05,
+  DateTime? referenceTime,
 }) {
   final safeBase = baseServings > 0 ? baseServings : 4;
   final scaleFactor = servings / safeBase;
@@ -85,7 +90,10 @@ List<PantryDeductionPlanItem> computePantryDeductions({
     return const [];
   }
 
-  final grouped = groupPantryByIngredientId(pantryItems);
+  final grouped = groupPantryByIngredientId(
+    pantryItems,
+    referenceTime: referenceTime,
+  );
   final remainingById = <String, double>{
     for (final item in pantryItems) item.id: item.quantity,
   };
@@ -155,4 +163,138 @@ String _canonicalUnit(String unit) {
     return 'l';
   }
   return normalized;
+}
+
+bool _isCleanQuarter(double value) {
+  const quarters = [0.25, 0.5, 0.75];
+  return quarters.any((q) => (value - q).abs() < 0.01);
+}
+
+/// Converts small metric quantities (`كيلو` -> `جم`, `لتر` -> `مل`) into
+/// human-friendly Egyptian kitchen units. Spices (`توابل`) under 1 kg are
+/// always shown in grams (`جم`).
+({double quantity, String unit}) normalizeDisplayQuantity(
+  double quantity,
+  String unit, {
+  String? category,
+}) {
+  final canonical = _canonicalUnit(unit);
+  final isSpice = category == 'توابل';
+
+  if (canonical == 'kg' && quantity > 0 && quantity < 1.0) {
+    if (isSpice || quantity < 0.25 || !_isCleanQuarter(quantity)) {
+      final grams = (quantity * 1000).round().clamp(1, 999999).toDouble();
+      return (quantity: grams, unit: 'جم');
+    }
+  }
+
+  if (canonical == 'l' && quantity > 0 && quantity < 1.0) {
+    if (quantity < 0.25 || !_isCleanQuarter(quantity)) {
+      final ml = (quantity * 1000).round().clamp(1, 999999).toDouble();
+      return (quantity: ml, unit: 'مل');
+    }
+  }
+
+  return (quantity: quantity, unit: unit);
+}
+
+/// Formats a quantity + unit cleanly for Egyptian recipes, shopping lists,
+/// and pantry cards (e.g. `0.01 كيلو` -> `10 جم`, `0.04 لتر` -> `40 مل`,
+/// `0.5 كيلو` -> `0.5 كيلو`). Never rounds a positive quantity down to `0`.
+String formatQuantityWithUnit(
+  double quantity,
+  String unit, {
+  String? category,
+}) {
+  final normalized = normalizeDisplayQuantity(
+    quantity,
+    unit,
+    category: category,
+  );
+  final canonical = _canonicalUnit(normalized.unit);
+
+  if (canonical == 'g' || canonical == 'ml') {
+    final rounded = normalized.quantity > 0
+        ? normalized.quantity.round().clamp(1, 9999999)
+        : 0;
+    return '$rounded ${normalized.unit}';
+  }
+
+  final roundedQuarter = (normalized.quantity * 4).round() / 4;
+  String qtyStr;
+  if (normalized.quantity > 0 && roundedQuarter == 0) {
+    qtyStr = normalized.quantity
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  } else if (roundedQuarter == roundedQuarter.roundToDouble()) {
+    qtyStr = roundedQuarter.toInt().toString();
+  } else {
+    qtyStr = roundedQuarter.toString();
+  }
+
+  return '$qtyStr ${normalized.unit}';
+}
+
+const Set<String> _smallWeightPantryItems = {
+  'ثوم',
+  'بسطرمة',
+  'زيتون مخلي',
+  'قشطة بلدي',
+  'عسل أبيض',
+  'طحينة',
+  'جبنة موزاريلا',
+  'جبنة رومي',
+  'جبنة شيدر',
+  'زبدة طبيعي',
+};
+
+const Set<String> _smallLiquidPantryItems = {
+  'دبس رمان',
+  'صويا صوص',
+};
+
+/// Picks a practical default pantry unit and starting quantity when adding
+/// an ingredient to the user's kitchen (e.g. spices default to `100 جم`
+/// instead of `1 كيلو`).
+({String unit, double quantity}) recommendedPantryDefaults({
+  required String defaultUnit,
+  required String category,
+  String? nameAr,
+}) {
+  final canonical = _canonicalUnit(defaultUnit);
+
+  if (category == 'توابل' && canonical == 'kg') {
+    return (unit: 'جم', quantity: nameAr == 'ملح' ? 500 : 100);
+  }
+
+  if (canonical == 'kg' &&
+      nameAr != null &&
+      _smallWeightPantryItems.contains(nameAr)) {
+    return (unit: 'جم', quantity: 250);
+  }
+
+  if (canonical == 'l' &&
+      nameAr != null &&
+      _smallLiquidPantryItems.contains(nameAr)) {
+    return (unit: 'مل', quantity: 250);
+  }
+
+  final resolvedUnit = defaultUnit.isNotEmpty ? defaultUnit : 'كيلو';
+  if (resolvedUnit == 'قطعة') return (unit: resolvedUnit, quantity: 6);
+  if (canonical == 'g' || canonical == 'ml') {
+    return (unit: resolvedUnit, quantity: 250);
+  }
+  return (unit: resolvedUnit, quantity: 1);
+}
+
+/// Practical +/- step size for pantry quantity adjustments.
+double pantryStepForUnit(String unit, {String? category}) {
+  final canonical = _canonicalUnit(unit);
+  if (canonical == 'g') return category == 'توابل' ? 25 : 100;
+  if (canonical == 'ml') return 50;
+  if (unit == 'قطعة' || unit == 'علبة' || unit == 'حزمة' || unit == 'باكو') {
+    return 1;
+  }
+  return 0.5;
 }

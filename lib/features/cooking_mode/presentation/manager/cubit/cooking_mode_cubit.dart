@@ -161,7 +161,8 @@ class CookingModeCubit extends Cubit<CookingModeState> {
   Future<bool> hasPantryIngredientsForRecipe() async {
     final recipe = state.recipe;
     if (recipe == null) return false;
-    var items = await kitchenRepo.getCachedPantryItems();
+    var items = kitchenRepo.cachedPantryItemsSync ??
+        await kitchenRepo.getCachedPantryItems();
     if (items.isEmpty) {
       final pantryRes = await kitchenRepo.getPantryItems();
       items = pantryRes.fold((_) => const [], (fetched) => fetched);

@@ -26,6 +26,27 @@ class HouseholdRepoImpl implements HouseholdRepo {
   HouseholdModel? _cachedHousehold;
   DateTime? _cachedHouseholdAt;
   Future<Either<ErrorModel, HouseholdModel>>? _inFlightGetHousehold;
+  Future<void>? _pendingRemoteMutation;
+  List<IngredientModel>? _cachedIngredients;
+
+  void _trackRemoteMutation(Future<void> Function() task) {
+    final previous = _pendingRemoteMutation;
+    final next = () async {
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {}
+      }
+      await task();
+    }();
+    _pendingRemoteMutation = next;
+    next.whenComplete(() {
+      if (identical(_pendingRemoteMutation, next)) {
+        _pendingRemoteMutation = null;
+      }
+    });
+    unawaited(next);
+  }
 
   HouseholdRepoImpl({
     required this.supabaseClient,
@@ -138,7 +159,14 @@ class HouseholdRepoImpl implements HouseholdRepo {
       );
     }
 
-    // 2) Push any pending offline household edits before pulling fresh data.
+    // 2) Wait for any in-flight optimistic household update before pulling fresh data.
+    if (_pendingRemoteMutation != null) {
+      try {
+        await _pendingRemoteMutation;
+      } catch (_) {}
+    }
+
+    // 3) Push any pending offline household edits before pulling fresh data.
     if (await appDatabase.hasPendingSyncForTable('households')) {
       await syncService.syncPendingChanges();
     }
@@ -180,10 +208,52 @@ class HouseholdRepoImpl implements HouseholdRepo {
 
   static const _ingredientsLastSyncKey = 'ingredients_catalog_last_sync_ms';
   static const _catalogRefreshInterval = Duration(hours: 24);
+  static const _catalogVersionCheckCooldown = Duration(minutes: 15);
+  DateTime? _lastIngredientsVersionCheckAt;
+  Future<void>? _inFlightIngredientsRefresh;
+
+  Future<void> _revalidateIngredientsInBackground(int localCount) async {
+    if (_inFlightIngredientsRefresh != null) return;
+    if (_lastIngredientsVersionCheckAt != null &&
+        DateTime.now().difference(_lastIngredientsVersionCheckAt!) <
+            _catalogVersionCheckCooldown) {
+      return;
+    }
+    _lastIngredientsVersionCheckAt = DateTime.now();
+
+    final task = () async {
+      try {
+        final needsRefresh = _isCatalogStale() ||
+            (await supabaseClient
+                    .from('ingredients')
+                    .count(CountOption.exact)) !=
+                localCount;
+        if (needsRefresh) {
+          await _refreshIngredientsFromSupabase();
+        }
+      } catch (_) {
+        // Offline or transient error: keep serving local Drift cache.
+      }
+    }();
+    _inFlightIngredientsRefresh = task;
+    try {
+      await task;
+    } finally {
+      if (identical(_inFlightIngredientsRefresh, task)) {
+        _inFlightIngredientsRefresh = null;
+      }
+    }
+  }
 
   @override
   Future<Either<ErrorModel, List<IngredientModel>>> getAllIngredients() async {
-    // 1) Return cached ingredients immediately (0ms, works offline).
+    // 0) Warm RAM cache (0ms) + lightweight background count check.
+    if (_cachedIngredients != null && _cachedIngredients!.isNotEmpty) {
+      unawaited(_revalidateIngredientsInBackground(_cachedIngredients!.length));
+      return Right(_cachedIngredients!);
+    }
+
+    // 1) Return cached ingredients immediately from Drift (works offline).
     final cached = await appDatabase.getAllCachedIngredients();
     if (cached.isNotEmpty) {
       final models = cached
@@ -197,12 +267,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
             ),
           )
           .toList();
+      _cachedIngredients = models;
 
-      // Refresh catalog silently in the background if older than 24h so price
-      // updates or newly added catalog items eventually reach the device.
-      if (_isCatalogStale()) {
-        unawaited(_refreshIngredientsFromSupabase());
-      }
+      unawaited(_revalidateIngredientsInBackground(models.length));
       return Right(models);
     }
 
@@ -256,6 +323,7 @@ class HouseholdRepoImpl implements HouseholdRepo {
         .toList();
 
     await appDatabase.saveIngredients(companions);
+    _cachedIngredients = ingredients;
     await CacheHelper.saveData(
       key: _ingredientsLastSyncKey,
       value: DateTime.now().millisecondsSinceEpoch,
@@ -310,49 +378,35 @@ class HouseholdRepoImpl implements HouseholdRepo {
       updatedAt: DateTime.now().toUtc(),
     );
 
-    // 1) Update local Drift cache and notify listeners immediately (offline-first).
+    // 1) Update local Drift cache and notify listeners ONCE immediately (offline-first).
     _cachedHouseholdUserId = userId;
     _cachedHousehold = localUpdated;
     _cachedHouseholdAt = DateTime.now();
     await _cacheHousehold(localUpdated);
     _householdChangesController.add(localUpdated);
 
-    // 2) If offline, enqueue for background sync and succeed locally.
-    if (!await connectivityService.isConnected) {
-      await _enqueueHouseholdSync(userId, localUpdated);
-      return Right(localUpdated);
-    }
+    // 2) Persist to Supabase in the background (with offline SyncQueue fallback).
+    _trackRemoteMutation(() async {
+      if (!await connectivityService.isConnected) {
+        await _enqueueHouseholdSync(userId, localUpdated);
+        return;
+      }
 
-    try {
-      final response = await supabaseClient
-          .from('households')
-          .update(localUpdated.toUpdateJson())
-          .eq('id', userId)
-          .select()
-          .single();
+      try {
+        await supabaseClient
+            .from('households')
+            .update(localUpdated.toUpdateJson())
+            .eq('id', userId);
+        await appDatabase.deletePendingSyncForRecord(
+          tableName: 'households',
+          recordId: userId,
+        );
+      } catch (_) {
+        // Network dropped mid-request: queue the update to sync once online.
+        await _enqueueHouseholdSync(userId, localUpdated);
+      }
+    });
 
-      final updated = HouseholdModel.fromJson(response);
-      _cachedHouseholdUserId = userId;
-      _cachedHousehold = updated;
-      _cachedHouseholdAt = DateTime.now();
-      await _cacheHousehold(updated);
-      await appDatabase.deletePendingSyncForRecord(
-        tableName: 'households',
-        recordId: userId,
-      );
-      _householdChangesController.add(updated);
-      return Right(updated);
-    } on PostgrestException catch (e) {
-      return Left(
-        ErrorModel(
-          statusCode: int.tryParse(e.code ?? ''),
-          errorMessage: e.message,
-        ),
-      );
-    } catch (_) {
-      // Network dropped mid-request: queue the update to sync once online.
-      await _enqueueHouseholdSync(userId, localUpdated);
-      return Right(localUpdated);
-    }
+    return Right(localUpdated);
   }
 }

@@ -44,7 +44,10 @@ class RecipeRecommendationEngine {
     required List<PantryItemModel> pantryItems,
     DateTime? now,
   }) {
-    final pantryByIngredient = groupPantryByIngredientId(pantryItems);
+    final pantryByIngredient = groupPantryByIngredientId(
+      pantryItems,
+      referenceTime: now,
+    );
     final expiringMap = _pantryEvaluator.buildExpiringMap(
       pantryItems,
       referenceTime: now,
@@ -78,7 +81,10 @@ class RecipeRecommendationEngine {
 
     final household = context.household;
     final dislikedIds = household.dislikedIngredientIds.toSet();
-    final pantryByIngredient = groupPantryByIngredientId(context.pantryItems);
+    final pantryByIngredient = groupPantryByIngredientId(
+      context.pantryItems,
+      referenceTime: context.referenceTime,
+    );
     final expiringMap = _pantryEvaluator.buildExpiringMap(
       context.pantryItems,
       referenceTime: context.referenceTime,
@@ -95,8 +101,13 @@ class RecipeRecommendationEngine {
     final scoredCandidates = <ScoredRecipeCandidate>[];
 
     for (final recipe in allRecipes) {
-      // Stage 1: Hard Filter — skip only recipes whose required ingredients
-      // include a disliked ingredient (optional ingredients can be omitted).
+      // Stage 1: Hard Filter — enforce selected meal type (breakfast/lunch/dinner/side)
+      // and skip recipes whose required ingredients include a disliked ingredient.
+      if (context.mealType != null &&
+          !recipe.supportsMealType(context.mealType!.dbValue)) {
+        continue;
+      }
+
       final hasDisliked = recipe.ingredients.any(
         (ing) => !ing.isOptional && dislikedIds.contains(ing.ingredientId),
       );
@@ -162,6 +173,7 @@ class RecipeRecommendationEngine {
     Set<String> skippedRecipeIds = const {},
     Set<String> recentlyShownRecipeIds = const {},
     double? budgetOverride,
+    MealType? mealType,
     RecommendationMood mood = RecommendationMood.balanced,
     int shuffleSeed = 0,
     bool enableDiversity = true,
@@ -178,12 +190,46 @@ class RecipeRecommendationEngine {
         skippedRecipeIds: skippedRecipeIds,
         recentlyShownRecipeIds: recentlyShownRecipeIds,
         budgetOverride: budgetOverride,
+        mealType: mealType,
         mood: mood,
         shuffleSeed: shuffleSeed,
         enableDiversity: enableDiversity,
         now: now,
       ),
     );
+  }
+
+  /// Suggests up to [maxResults] side dishes / salads / soups (`MealType.side`)
+  /// that pair well with [mainRecipe], ranked by pantry readiness and low cost.
+  List<RecommendedRecipeModel> recommendSidePairings({
+    required RecipeModel mainRecipe,
+    required List<RecipeModel> allRecipes,
+    required HouseholdModel household,
+    required List<PantryItemModel> pantryItems,
+    Set<String> favoriteRecipeIds = const {},
+    int maxResults = 3,
+    DateTime? now,
+  }) {
+    final sidePool = allRecipes
+        .where(
+          (r) =>
+              r.id != mainRecipe.id &&
+              r.supportsMealType(MealType.side.dbValue),
+        )
+        .toList();
+    if (sidePool.isEmpty) return const [];
+
+    final ranked = recommend(
+      allRecipes: sidePool,
+      household: household,
+      pantryItems: pantryItems,
+      favoriteRecipeIds: favoriteRecipeIds,
+      mealType: MealType.side,
+      mood: RecommendationMood.superEconomical,
+      enableDiversity: true,
+      now: now,
+    );
+    return ranked.take(maxResults).toList();
   }
 
   /// Finds the best recipe that uses a specific expiring [ingredientId]

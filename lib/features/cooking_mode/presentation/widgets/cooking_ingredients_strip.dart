@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
@@ -48,7 +49,11 @@ class CookingIngredientsStrip extends StatelessWidget {
             runSpacing: 8.h,
             children: ingredients.map((ing) {
               final name = ing.ingredient?.nameAr ?? '';
-              final qty = _formatQty(ing.quantity * scaleFactor);
+              final qtyLabel = formatQuantityWithUnit(
+                ing.quantity * scaleFactor,
+                ing.unit,
+                category: ing.ingredient?.category,
+              );
               return Container(
                 padding: EdgeInsetsDirectional.symmetric(
                   horizontal: 11.w,
@@ -60,7 +65,7 @@ class CookingIngredientsStrip extends StatelessWidget {
                   border: Border.all(color: context.cardBorder),
                 ),
                 child: Text(
-                  '$qty ${ing.unit} $name',
+                  '$qtyLabel $name',
                   style: AppTextStyles.semiBold12.copyWith(
                     color: context.textSecondary,
                   ),
@@ -71,13 +76,5 @@ class CookingIngredientsStrip extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _formatQty(double value) {
-    final rounded = (value * 4).round() / 4;
-    if (rounded == rounded.roundToDouble()) {
-      return rounded.toInt().toString();
-    }
-    return rounded.toString();
   }
 }

@@ -87,6 +87,8 @@ class NotificationSchedulerService {
   static const int _dailyBaseId = 1000;
   static const int _expiryBaseId = 2000;
   static const int _daysToSchedule = 7;
+  // iOS caps pending local notifications at 64 (7 daily + 54 expiry = 61)
+  static const int _maxExpiryNotifications = 54;
 
   static const String _dismissedKeysPref = 'notif_dismissed_expiry_keys_v2';
   static const String _snoozedTodayDatePref = 'notif_snoozed_today_date_v1';
@@ -263,12 +265,13 @@ class NotificationSchedulerService {
     final snoozedTodayIds = _getSnoozedTodayItemIds();
     final cookedTodayName = _getCookedTodayName();
 
-    // 1. نحسب أفضل الوصفات وتنبيهات الصلاحية الحية لمركز الإشعارات (حتى لو الإشعارات مقفولة)
+    // 1. نحسب أفضل وصفات الغداء وتنبيهات الصلاحية الحية لمركز الإشعارات (حتى لو الإشعارات مقفولة)
     final recommended = _engine.recommend(
       allRecipes: allRecipes,
       household: household,
       pantryItems: pantryItems,
       recentMealLogRecipeIds: recentMealLogRecipeIds,
+      mealType: MealType.lunch,
     );
 
     final nonRecentRecommended = recommended
@@ -337,15 +340,24 @@ class NotificationSchedulerService {
       return;
     }
 
-    // 3. نحسب بصمة سريعة للجدول — لو ماتغيرش من آخر مرة نتخطى cancelAll + 57 نداء للنظام!
+    final trackedItems = pantryItems
+        .where((item) =>
+            item.expiryDate != null &&
+            item.quantity > 0 &&
+            (item.daysUntilExpiry() ?? -1) >= 0 &&
+            !dismissedKeys.contains(_alertKey(item)))
+        .toList()
+      ..sort((a, b) => a.expiryDate!.compareTo(b.expiryDate!));
+
+    // 3. نحسب بصمة سريعة للجدول — لو ماتغيرش من آخر مرة نتخطى cancelAll + نداءات النظام!
     final cookedTodayFlag = cookedTodayName != null && !_allowTodayAfterCustomTime;
     final topPicksSig = freshPool
         .take(_daysToSchedule)
         .map((r) => '${r.recipe.id}:${r.missingCostEgp}')
         .join(',');
-    final expirySig = urgentItems
+    final expirySig = trackedItems
         .take(25)
-        .map((i) => _alertKey(i))
+        .map((i) => '${_alertKey(i)}:${snoozedTodayIds.contains(i.id)}')
         .join(',');
     final scheduleSignature =
         '${_todayIso()}|${household.reminderTime}|$cookedTodayFlag|$topPicksSig|$expirySig';
@@ -358,20 +370,21 @@ class NotificationSchedulerService {
     // 4. نمسح الجدول القديم عشان ميبقاش فيه إشعارات لمكونات اتمسحت أو وقت قديم
     await _localNotifications.cancelAll();
 
-    // 4. نجدول تذكير الغدا للـ 7 أيام الجاية (لو طبخ النهارده وما غيّرش الوقت نبدأ من بكرة)
+    // 5. نجدول تذكير الغدا للـ 7 أيام الجاية (لو طبخ النهارده وما غيّرش الوقت نبدأ من بكرة)
     await _scheduleDailyLunchReminders(
       household: household,
       recommended: freshPool,
       cookedToday: cookedTodayName != null && !_allowTodayAfterCustomTime,
     );
 
-    // 5. نجدول تنبيهات إنقاذ المكونات اللي ليها تاريخ صلاحية ولسه متعالجتش
+    // 6. نجدول تنبيهات إنقاذ المكونات اللي ليها تاريخ صلاحية ولسه متعالجتش
     await _schedulePantryExpiryAlerts(
       household: household,
       allRecipes: rescueRecipePool,
       pantryItems: pantryItems,
+      trackedItems: trackedItems,
       recentMealLogRecipeIds: recentMealLogRecipeIds,
-      dismissedKeys: dismissedKeys,
+      snoozedTodayIds: snoozedTodayIds,
     );
   }
 
@@ -450,24 +463,65 @@ class NotificationSchedulerService {
     required HouseholdModel household,
     required List<RecipeModel> allRecipes,
     required List<PantryItemModel> pantryItems,
+    required List<PantryItemModel> trackedItems,
     required Set<String> recentMealLogRecipeIds,
-    required Set<String> dismissedKeys,
+    required Set<String> snoozedTodayIds,
   }) async {
-    // نجيب المكونات اللي لسه منتهتش وليها expiryDate ولسه متلغتش، ونرتبها بالأقرب للانتهاء
-    final trackedItems = pantryItems
-        .where((item) =>
-            item.expiryDate != null &&
-            item.quantity > 0 &&
-            (item.daysUntilExpiry() ?? -1) >= 0 &&
-            !dismissedKeys.contains(_alertKey(item)))
-        .toList()
-      ..sort((a, b) => a.expiryDate!.compareTo(b.expiryDate!));
-
+    final now = DateTime.now();
     var nextId = _expiryBaseId;
+    var scheduledCount = 0;
 
-    // بحد أقصى 25 مكون (50 إشعار) عشان منعديش حدود نظام التشغيل (iOS آخره 64 إشعار مجدول)
-    for (final item in trackedItems.take(25)) {
+    Future<bool> trySchedule({
+      required String title,
+      required String body,
+      required DateTime scheduledDate,
+      required String payload,
+    }) async {
+      if (scheduledCount >= _maxExpiryNotifications) return false;
+      if (!scheduledDate.isAfter(now)) return false;
+
+      await _localNotifications.scheduleAt(
+        id: nextId++,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        payload: payload,
+        isExpiryChannel: true,
+      );
+      scheduledCount++;
+      return true;
+    }
+
+    // بحد أقصى _maxExpiryNotifications (54 إشعار + 7 يومي = 61 <= 64 حد iOS)
+    for (final item in trackedItems) {
+      if (scheduledCount >= _maxExpiryNotifications) break;
+
       final exp = item.expiryDate!;
+      final daysLeft = item.daysUntilExpiry(now) ?? -1;
+      final isSnoozedToday = snoozedTodayIds.contains(item.id);
+
+      final twoDaysBefore = DateTime(exp.year, exp.month, exp.day - 2, 10, 0);
+      final oneDayBeforeMorning =
+          DateTime(exp.year, exp.month, exp.day - 1, 10, 0);
+      // لو المكون صلاحيته بكرة وأُضيف النهارده بعد 10 ص، نبعت تنبيه 6 م النهارده للتحضير
+      final oneDayBeforeTarget = (!oneDayBeforeMorning.isAfter(now) &&
+              daysLeft == 1 &&
+              !isSnoozedToday)
+          ? DateTime(now.year, now.month, now.day, 18, 0)
+          : oneDayBeforeMorning;
+      final sameDayMorning = DateTime(exp.year, exp.month, exp.day, 9, 30);
+
+      final canScheduleTwoDaysBefore =
+          !(isSnoozedToday && daysLeft == 2) && twoDaysBefore.isAfter(now);
+      final canScheduleOneDayBefore =
+          !(isSnoozedToday && daysLeft == 1) && oneDayBeforeTarget.isAfter(now);
+      final canScheduleSameDay =
+          !(isSnoozedToday && daysLeft == 0) && sameDayMorning.isAfter(now);
+      final hasAnyFutureAlert = canScheduleTwoDaysBefore ||
+          canScheduleOneDayBefore ||
+          canScheduleSameDay;
+      if (!hasAnyFutureAlert) continue;
+
       final rescue = item.ingredientId != null
           ? _engine.findBestRescueRecipeForIngredient(
               ingredientId: item.ingredientId!,
@@ -481,30 +535,40 @@ class NotificationSchedulerService {
       final payload = rescue != null ? 'recipe:${rescue.recipe.id}' : 'kitchen';
 
       // تنبيه 1: قبل الانتهاء بيومين الساعة 10:00 صباحاً
-      final twoDaysBefore = DateTime(exp.year, exp.month, exp.day - 2, 10, 0);
-      await _localNotifications.scheduleAt(
-        id: nextId++,
-        title: 'الحق ${item.displayName} قبل ما يبوظ 🌿',
-        body: rescue != null
-            ? 'فاضله يومين — تقدر تعمل بيه «${rescue.recipe.nameAr}» وتنقذه!'
-            : 'فاضله يومين في ${item.storageLocation} — افتح مطبخك قبل ما ينتهي.',
-        scheduledDate: twoDaysBefore,
-        payload: payload,
-        isExpiryChannel: true,
-      );
+      if (canScheduleTwoDaysBefore) {
+        await trySchedule(
+          title: 'الحق ${item.displayName} قبل ما يبوظ 🌿',
+          body: rescue != null
+              ? 'فاضله يومين — تقدر تعمل بيه «${rescue.recipe.nameAr}» وتنقذه!'
+              : 'فاضله يومين في ${item.storageLocation} — افتح مطبخك قبل ما ينتهي.',
+          scheduledDate: twoDaysBefore,
+          payload: payload,
+        );
+      }
 
-      // تنبيه 2: يوم الانتهاء الصبح الساعة 9:30 صباحاً
-      final sameDayMorning = DateTime(exp.year, exp.month, exp.day, 9, 30);
-      await _localNotifications.scheduleAt(
-        id: nextId++,
-        title: 'آخر يوم لـ ${item.displayName} ⏰',
-        body: rescue != null
-            ? 'صلاحيته بتنتهي النهارده — أنقذه بوصفة «${rescue.recipe.nameAr}»!'
-            : 'صلاحيته بتنتهي النهارده في ${item.storageLocation} — راجع مطبخك.',
-        scheduledDate: sameDayMorning,
-        payload: payload,
-        isExpiryChannel: true,
-      );
+      // تنبيه 2: قبل الانتهاء بيوم (10:00 صباحاً، أو 6:00 مساءً لو أُضيف النهارده بعد 10 ص)
+      if (canScheduleOneDayBefore) {
+        await trySchedule(
+          title: '${item.displayName} صلاحيته بتنتهي بكرة ⏳',
+          body: rescue != null
+              ? 'فاضله يوم واحد بس — تقدر تستغله في «${rescue.recipe.nameAr}» قبل ما يبوظ!'
+              : 'فاضله يوم واحد في ${item.storageLocation} — افتح مطبخك قبل ما ينتهي.',
+          scheduledDate: oneDayBeforeTarget,
+          payload: payload,
+        );
+      }
+
+      // تنبيه 3: يوم الانتهاء الصبح الساعة 9:30 صباحاً
+      if (canScheduleSameDay) {
+        await trySchedule(
+          title: 'آخر يوم لـ ${item.displayName} ⏰',
+          body: rescue != null
+              ? 'صلاحيته بتنتهي النهارده — أنقذه بوصفة «${rescue.recipe.nameAr}»!'
+              : 'صلاحيته بتنتهي النهارده في ${item.storageLocation} — راجع مطبخك.',
+          scheduledDate: sameDayMorning,
+          payload: payload,
+        );
+      }
     }
   }
 

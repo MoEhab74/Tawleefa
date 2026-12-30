@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
@@ -78,7 +79,12 @@ class RecipeIngredientsCard extends StatelessWidget {
             itemBuilder: (context, index) {
               final ing = ingredients[index];
               final isAvailable = state.isIngredientAvailable(ing);
-              final qtyText = _formatQuantity(state.scaledQuantity(ing));
+              final category = ing.ingredient?.category;
+              final quantityLabel = formatQuantityWithUnit(
+                state.scaledQuantity(ing),
+                ing.unit,
+                category: category,
+              );
               final haveQty = state.pantryQuantity(ing);
               final missingQty = state.missingQuantity(ing);
               final costEgp = state.missingIngredientCostEgp(ing);
@@ -88,8 +94,16 @@ class RecipeIngredientsCard extends StatelessWidget {
               if (!isAvailable && haveQty > 0) {
                 partialHint = LocaleKeys.recipePartialPantryHint.tr(
                   namedArgs: {
-                    'have': '${_formatQuantity(haveQty)} ${ing.unit}',
-                    'need': '${_formatQuantity(missingQty)} ${ing.unit}',
+                    'have': formatQuantityWithUnit(
+                      haveQty,
+                      ing.unit,
+                      category: category,
+                    ),
+                    'need': formatQuantityWithUnit(
+                      missingQty,
+                      ing.unit,
+                      category: category,
+                    ),
                   },
                 );
               }
@@ -97,7 +111,7 @@ class RecipeIngredientsCard extends StatelessWidget {
               return _IngredientRow(
                 ingredient: ing,
                 isAvailable: isAvailable,
-                quantityLabel: '$qtyText ${ing.unit}',
+                quantityLabel: quantityLabel,
                 partialHint: partialHint,
                 costEgp: costEgp,
               );
@@ -106,15 +120,6 @@ class RecipeIngredientsCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// Formats scaled quantity cleanly (e.g. 1.0 -> "1", 0.5 -> "0.5", 1.25 -> "1.25").
-  String _formatQuantity(double value) {
-    final rounded = (value * 4).round() / 4;
-    if (rounded == rounded.roundToDouble()) {
-      return rounded.toInt().toString();
-    }
-    return rounded.toString();
   }
 }
 

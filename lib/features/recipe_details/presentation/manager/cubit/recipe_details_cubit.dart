@@ -1,9 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
+import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
 import 'package:tadbirrah/features/favorites/data/repos/favorites_repo.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_ingredient_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
+import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
+import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
 import 'package:tadbirrah/features/recipe_details/data/models/cooking_note_model.dart';
@@ -18,6 +22,8 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
   final KitchenRepo kitchenRepo;
   final FavoritesRepo favoritesRepo;
   final ShoppingRepo shoppingRepo;
+  final HomeRepo homeRepo;
+  final RecipeRecommendationEngine recommendationEngine;
 
   RecipeDetailsCubit({
     required this.recipeDetailsRepo,
@@ -25,6 +31,8 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     required this.kitchenRepo,
     required this.favoritesRepo,
     required this.shoppingRepo,
+    required this.homeRepo,
+    required this.recommendationEngine,
   }) : super(const RecipeDetailsState());
 
   bool _userToggledFavoriteDuringLoad = false;
@@ -89,6 +97,9 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     final notesFuture = recipeDetailsRepo.getCookingNotes(recipe.id);
     final cookedTodayFuture = recipeDetailsRepo.isCookedToday(recipe.id);
     final shoppingFuture = shoppingRepo.getItems();
+    final catalogFuture = recipe.isSideDish
+        ? null
+        : homeRepo.getAllRecipesWithIngredients();
 
     final householdRes = await householdFuture;
     final pantryItems = await pantryFuture;
@@ -96,29 +107,54 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     final notesRes = await notesFuture;
     final cookedTodayRes = await cookedTodayFuture;
     final shoppingRes = await shoppingFuture;
+    final catalogRes = catalogFuture != null ? await catalogFuture : null;
 
     if (isClosed) return;
 
+    HouseholdModel resolvedHousehold =
+        cachedHousehold ?? const HouseholdModel(id: '');
     int resolvedServings = state.servings;
-    if (!preserveServings && state.servings == syncServings) {
-      householdRes.fold(
-        (_) {},
-        (household) {
-          if (household.familySize > 0) {
-            resolvedServings = household.familySize.clamp(1, 12);
-          }
-        },
-      );
-    }
+    householdRes.fold(
+      (_) {},
+      (household) {
+        resolvedHousehold = household;
+        if (!preserveServings &&
+            state.servings == syncServings &&
+            household.familySize > 0) {
+          resolvedServings = household.familySize.clamp(1, 12);
+        }
+      },
+    );
 
     final Map<String, List<PantryItemModel>> pantryByIngredient =
         groupPantryByIngredientId(pantryItems);
 
+    Set<String> favIds = const {};
     bool isFav = state.isFavorite;
-    if (!_userToggledFavoriteDuringLoad) {
-      favoritesRes.fold(
+    favoritesRes.fold(
+      (_) {},
+      (ids) {
+        favIds = ids;
+        if (!_userToggledFavoriteDuringLoad) {
+          isFav = ids.contains(recipe.id);
+        }
+      },
+    );
+
+    List<RecommendedRecipeModel> suggestedSides = const [];
+    if (!recipe.isSideDish && catalogRes != null) {
+      catalogRes.fold(
         (_) {},
-        (favIds) => isFav = favIds.contains(recipe.id),
+        (allRecipes) {
+          suggestedSides = recommendationEngine.recommendSidePairings(
+            mainRecipe: recipe,
+            allRecipes: allRecipes,
+            household: resolvedHousehold,
+            pantryItems: pantryItems,
+            favoriteRecipeIds: favIds,
+            maxResults: 3,
+          );
+        },
       );
     }
 
@@ -150,6 +186,7 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
       shoppingItemIds: shoppingIds,
       isFavorite: isFav,
       notes: notes,
+      suggestedSides: suggestedSides,
       isCookedToday: cookedToday,
       isLoading: false,
     ));
@@ -302,7 +339,8 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
 
     final deductedCount = deductRes.fold((_) => 0, (count) => count);
     if (deductedCount > 0) {
-      final items = await kitchenRepo.getCachedPantryItems();
+      final items = kitchenRepo.cachedPantryItemsSync ??
+          await kitchenRepo.getCachedPantryItems();
       if (isClosed) return deductedCount;
       emit(state.copyWith(
         pantryByIngredient: groupPantryByIngredientId(items),

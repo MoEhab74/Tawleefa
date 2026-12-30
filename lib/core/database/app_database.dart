@@ -71,6 +71,16 @@ class CachedHouseholds extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+// Cached recipes catalog (scales to 1,000+ recipes without bloating SharedPreferences).
+class CachedRecipes extends Table {
+  TextColumn get recipeId => text()();
+  TextColumn get nameAr => text()();
+  TextColumn get recipeJson => text()();
+
+  @override
+  Set<Column> get primaryKey => {recipeId};
+}
+
 // DAO (Data Access Object) for the local database,
 // providing methods to interact with cached ingredients, pantry items, and sync queue.
 @DriftDatabase(
@@ -80,13 +90,14 @@ class CachedHouseholds extends Table {
     SyncQueue,
     CachedFavorites,
     CachedHouseholds,
+    CachedRecipes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -105,6 +116,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 6) {
             await m.createTable(cachedHouseholds);
+          }
+          if (from < 7) {
+            await m.createTable(cachedRecipes);
           }
         },
       );
@@ -159,6 +173,26 @@ class AppDatabase extends _$AppDatabase {
     await (delete(cachedPantryItems)..where((tbl) => tbl.id.equals(id))).go();
   }
 
+  // Atomically applies pantry deletions and quantity updates in one SQLite
+  // transaction instead of N individual disk commits.
+  Future<void> applyPantryDeductions({
+    required List<String> deleteIds,
+    required List<CachedPantryItemsCompanion> updatedItems,
+  }) async {
+    await transaction(() async {
+      if (deleteIds.isNotEmpty) {
+        await (delete(cachedPantryItems)
+              ..where((tbl) => tbl.id.isIn(deleteIds)))
+            .go();
+      }
+      if (updatedItems.isNotEmpty) {
+        await batch((b) {
+          b.insertAllOnConflictUpdate(cachedPantryItems, updatedItems);
+        });
+      }
+    });
+  }
+
   // Get a single cached pantry item by ID (used for offline updates).
   Future<CachedPantryItem?> getCachedPantryItemById(String id) {
     return (select(cachedPantryItems)..where((tbl) => tbl.id.equals(id)))
@@ -191,12 +225,24 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Future<void> enqueueSyncBatch(List<SyncQueueCompanion> entries) async {
+    if (entries.isEmpty) return;
+    await batch((b) {
+      b.insertAll(syncQueue, entries);
+    });
+  }
+
   Future<List<SyncQueueData>> getPendingSyncItems() {
     return (select(syncQueue)..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
   }
 
   Future<void> deleteSyncItem(int id) async {
     await (delete(syncQueue)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<void> deleteSyncItems(List<int> ids) async {
+    if (ids.isEmpty) return;
+    await (delete(syncQueue)..where((t) => t.id.isIn(ids))).go();
   }
 
   Future<bool> hasPendingSyncForTable(String table) async {
@@ -248,6 +294,27 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> upsertCachedHousehold(CachedHouseholdsCompanion item) async {
     await into(cachedHouseholds).insertOnConflictUpdate(item);
+  }
+
+  // ==========================================
+  // CachedRecipes catalog operations
+  // ==========================================
+
+  Future<List<CachedRecipe>> getAllCachedRecipes() {
+    return (select(cachedRecipes)
+          ..orderBy([(t) => OrderingTerm.asc(t.nameAr)]))
+        .get();
+  }
+
+  Future<void> replaceAllCachedRecipes(
+    List<CachedRecipesCompanion> items,
+  ) async {
+    await transaction(() async {
+      await delete(cachedRecipes).go();
+      await batch((b) {
+        b.insertAllOnConflictUpdate(cachedRecipes, items);
+      });
+    });
   }
 
   Future<void> deletePendingSyncForRecord({

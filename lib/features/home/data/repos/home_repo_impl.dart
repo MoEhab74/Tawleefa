@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tadbirrah/core/cache/cache_helper.dart';
+import 'package:tadbirrah/core/database/app_database.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
@@ -11,15 +12,22 @@ import 'package:tadbirrah/features/home/data/services/recommendation/recommendat
 
 class HomeRepoImpl implements HomeRepo {
   final SupabaseClient supabaseClient;
+  final AppDatabase appDatabase;
 
-  static const _recipesDiskCacheKey = 'recipes_catalog_json_v1';
-  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v1';
+  static const _legacyRecipesDiskCacheKey = 'recipes_catalog_json_v1';
+  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v3';
   static const _diskCacheRefreshInterval = Duration(hours: 24);
+  static const _versionCheckCooldown = Duration(minutes: 15);
   static const _memoryCacheTtl = Duration(minutes: 10);
-  static const _mealLogsCacheTtl = Duration(seconds: 5);
+  static const _mealLogsCacheTtl = Duration(seconds: 30);
+  static const _pageSize = 200;
+
+  final _recipesCatalogController =
+      StreamController<List<RecipeModel>>.broadcast();
 
   List<RecipeModel>? _cachedRecipes;
   DateTime? _recipesFetchedAt;
+  DateTime? _lastVersionCheckAt;
   Future<Either<ErrorModel, List<RecipeModel>>>? _inFlightRecipes;
 
   String? _cachedHistoryUserId;
@@ -27,7 +35,25 @@ class HomeRepoImpl implements HomeRepo {
   DateTime? _mealHistoryFetchedAt;
   Future<Either<ErrorModel, List<MealLogSummary>>>? _inFlightMealHistory;
 
-  HomeRepoImpl({required this.supabaseClient});
+  HomeRepoImpl({
+    required this.supabaseClient,
+    required this.appDatabase,
+    Stream<String>? onMealLogged,
+  }) {
+    onMealLogged?.listen((recipeId) {
+      if (_cachedMealHistory != null) {
+        _cachedMealHistory = [
+          MealLogSummary(recipeId: recipeId, cookedAt: DateTime.now()),
+          ..._cachedMealHistory!,
+        ];
+        _mealHistoryFetchedAt = DateTime.now();
+      }
+    });
+  }
+
+  @override
+  Stream<List<RecipeModel>> get onRecipesCatalogUpdated =>
+      _recipesCatalogController.stream;
 
   String? get _userId => supabaseClient.auth.currentUser?.id;
 
@@ -38,29 +64,72 @@ class HomeRepoImpl implements HomeRepo {
     return ageMs >= _diskCacheRefreshInterval.inMilliseconds;
   }
 
-  List<RecipeModel>? _readRecipesFromDisk() {
-    final raw = CacheHelper.getString(key: _recipesDiskCacheKey);
-    if (raw == null || raw.isEmpty) return null;
+  bool _shouldCheckCatalogVersion() {
+    if (_lastVersionCheckAt == null) return true;
+    return DateTime.now().difference(_lastVersionCheckAt!) >=
+        _versionCheckCooldown;
+  }
+
+  /// Lightweight (~50-byte) HEAD/count check against Supabase so newly added
+  /// recipes reach users immediately on next app open without downloading the
+  /// full catalog unless the count actually changed or 24h elapsed.
+  Future<void> _revalidateCatalogInBackground(int localCount) async {
+    if (!_shouldCheckCatalogVersion() || _inFlightRecipes != null) return;
+    _lastVersionCheckAt = DateTime.now();
+
     try {
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded
-          .map((e) => RecipeModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final needsRefresh = _isDiskCatalogStale() ||
+          (await supabaseClient.from('recipes').count(CountOption.exact)) !=
+              localCount;
+      if (!needsRefresh || _inFlightRecipes != null) return;
+
+      final res = await _fetchAllRecipesWithIngredients();
+      res.fold((_) {}, (freshRecipes) {
+        if (freshRecipes.isNotEmpty) {
+          _recipesCatalogController.add(freshRecipes);
+        }
+      });
     } catch (_) {
-      return null;
+      // Offline or transient error: keep serving local Drift cache.
     }
   }
 
-  Future<void> _saveRecipesToDisk(List<dynamic> rawResponse) async {
+  Future<List<RecipeModel>> _readRecipesFromDrift() async {
     try {
-      await CacheHelper.saveData(
-        key: _recipesDiskCacheKey,
-        value: jsonEncode(rawResponse),
-      );
+      final rows = await appDatabase.getAllCachedRecipes();
+      if (rows.isEmpty) return const [];
+      return rows
+          .map(
+            (row) => RecipeModel.fromJson(
+              jsonDecode(row.recipeJson) as Map<String, dynamic>,
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _saveRecipesToDrift(List<Map<String, dynamic>> rawList) async {
+    try {
+      final companions = rawList
+          .map(
+            (json) => CachedRecipesCompanion.insert(
+              recipeId: json['id'] as String? ?? '',
+              nameAr: json['name_ar'] as String? ?? '',
+              recipeJson: jsonEncode(json),
+            ),
+          )
+          .where((c) => c.recipeId.value.isNotEmpty)
+          .toList();
+
+      await appDatabase.replaceAllCachedRecipes(companions);
       await CacheHelper.saveData(
         key: _recipesLastSyncKey,
         value: DateTime.now().millisecondsSinceEpoch,
       );
+      // Clean up legacy oversized SharedPreferences blob once migrated to Drift.
+      await CacheHelper.removeData(key: _legacyRecipesDiskCacheKey);
     } catch (_) {
       // Non-fatal: in-memory cache still works
     }
@@ -69,23 +138,21 @@ class HomeRepoImpl implements HomeRepo {
   @override
   Future<Either<ErrorModel, List<RecipeModel>>>
       getAllRecipesWithIngredients() async {
-    // 1. Warm in-memory cache (0ms)
+    // 1. Warm in-memory cache (0ms) + lightweight background count check
     if (_cachedRecipes != null &&
         _recipesFetchedAt != null &&
         DateTime.now().difference(_recipesFetchedAt!) < _memoryCacheTtl) {
+      unawaited(_revalidateCatalogInBackground(_cachedRecipes!.length));
       return Right(_cachedRecipes!);
     }
 
-    // 2. Persistent disk cache (~2ms, works offline too!).
-    //    If older than 24h, silently refresh in the background.
-    final diskRecipes = _readRecipesFromDisk();
-    if (diskRecipes != null && diskRecipes.isNotEmpty) {
-      _cachedRecipes = diskRecipes;
+    // 2. Persistent Drift SQLite cache (~3ms, scales to 1,000+ recipes, works offline)
+    final driftRecipes = await _readRecipesFromDrift();
+    if (driftRecipes.isNotEmpty) {
+      _cachedRecipes = driftRecipes;
       _recipesFetchedAt = DateTime.now();
-      if (_isDiskCatalogStale() && _inFlightRecipes == null) {
-        unawaited(_fetchAllRecipesWithIngredients());
-      }
-      return Right(diskRecipes);
+      unawaited(_revalidateCatalogInBackground(driftRecipes.length));
+      return Right(driftRecipes);
     }
 
     // 3. Deduplicate simultaneous catalog queries (e.g. Home + Family at startup)
@@ -104,22 +171,36 @@ class HomeRepoImpl implements HomeRepo {
     }
   }
 
+  /// Fetches all recipes with ingredients paginated in chunks of [_pageSize] so
+  /// catalogs growing past PostgREST's 1,000-row cap never silently truncate.
   Future<Either<ErrorModel, List<RecipeModel>>>
       _fetchAllRecipesWithIngredients() async {
     try {
-      final response = await supabaseClient
-          .from('recipes')
-          .select('*, recipe_ingredients(*, ingredients(*))')
-          .order('name_ar', ascending: true);
+      final rawList = <Map<String, dynamic>>[];
+      int offset = 0;
 
-      final rawList = response as List<dynamic>;
-      final recipes = rawList
-          .map((e) => RecipeModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      while (true) {
+        final response = await supabaseClient
+            .from('recipes')
+            .select('*, recipe_ingredients(*, ingredients(*))')
+            .order('name_ar', ascending: true)
+            .range(offset, offset + _pageSize - 1);
+
+        final batch = (response as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        rawList.addAll(batch);
+
+        if (batch.length < _pageSize) break;
+        offset += _pageSize;
+      }
+
+      final recipes = rawList.map(RecipeModel.fromJson).toList();
 
       _cachedRecipes = recipes;
       _recipesFetchedAt = DateTime.now();
-      unawaited(_saveRecipesToDisk(rawList));
+      _lastVersionCheckAt = DateTime.now();
+      unawaited(_saveRecipesToDrift(rawList));
       return Right(recipes);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));

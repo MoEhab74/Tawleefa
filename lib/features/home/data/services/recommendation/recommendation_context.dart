@@ -1,7 +1,32 @@
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 
-/// User-selectable or context-driven recommendation mode for today's lunch.
+/// Time-of-day / dish-role classification stored in `recipes.meal_types`.
+enum MealType {
+  breakfast,
+  lunch,
+  dinner,
+  side;
+
+  String get dbValue => name;
+
+  /// Automatically selects the natural meal slot for the current time of day:
+  /// - 05:00 – 11:29 -> breakfast
+  /// - 11:30 – 17:59 -> lunch
+  /// - 18:00 – 04:59 -> dinner
+  static MealType defaultForTime(DateTime now) {
+    final totalMinutes = now.hour * 60 + now.minute;
+    if (totalMinutes >= 5 * 60 && totalMinutes < 11 * 60 + 30) {
+      return MealType.breakfast;
+    }
+    if (totalMinutes >= 11 * 60 + 30 && totalMinutes < 18 * 60) {
+      return MealType.lunch;
+    }
+    return MealType.dinner;
+  }
+}
+
+/// User-selectable or context-driven recommendation mode for today's meal.
 enum RecommendationMood {
   balanced,
   quick,
@@ -34,6 +59,7 @@ class RecommendationContext {
   final Set<String> skippedRecipeIds;
   final Set<String> recentlyShownRecipeIds;
   final double? budgetOverride;
+  final MealType? mealType;
   final RecommendationMood mood;
 
   /// Soft budget tolerance above [effectiveBudget] (0.20 = up to +20%).
@@ -53,6 +79,7 @@ class RecommendationContext {
     this.skippedRecipeIds = const {},
     this.recentlyShownRecipeIds = const {},
     this.budgetOverride,
+    this.mealType,
     this.mood = RecommendationMood.balanced,
     this.softBudgetToleranceRatio = 0.20,
     this.shuffleSeed = 0,

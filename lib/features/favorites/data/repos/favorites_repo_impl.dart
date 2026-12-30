@@ -22,7 +22,33 @@ class FavoritesRepoImpl implements FavoritesRepo {
   Set<String>? _cachedFavIds;
   DateTime? _cachedFavIdsAt;
   Future<Either<ErrorModel, Set<String>>>? _inFlightFavIds;
+
+  String? _cachedFavRecipesUserId;
+  List<RecipeModel>? _cachedFavRecipes;
+  DateTime? _cachedFavRecipesAt;
+  Future<Either<ErrorModel, List<RecipeModel>>>? _inFlightFavRecipes;
+  Future<void>? _pendingRemoteMutation;
+
   static const _favIdsCacheTtl = Duration(seconds: 30);
+
+  void _trackRemoteMutation(Future<void> Function() task) {
+    final previous = _pendingRemoteMutation;
+    final next = () async {
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {}
+      }
+      await task();
+    }();
+    _pendingRemoteMutation = next;
+    next.whenComplete(() {
+      if (identical(_pendingRemoteMutation, next)) {
+        _pendingRemoteMutation = null;
+      }
+    });
+    unawaited(next);
+  }
 
   FavoritesRepoImpl({
     required this.supabaseClient,
@@ -83,6 +109,11 @@ class FavoritesRepoImpl implements FavoritesRepo {
   Future<Either<ErrorModel, Set<String>>> _fetchFavoriteRecipeIds(
     String userId,
   ) async {
+    if (_pendingRemoteMutation != null) {
+      try {
+        await _pendingRemoteMutation;
+      } catch (_) {}
+    }
     try {
       final response = await supabaseClient
           .from('favorites')
@@ -107,6 +138,33 @@ class FavoritesRepoImpl implements FavoritesRepo {
   Future<Either<ErrorModel, List<RecipeModel>>> getFavoriteRecipes() async {
     final userId = _userId;
     if (userId == null) return const Right([]);
+
+    if (_cachedFavRecipesUserId == userId &&
+        _cachedFavRecipes != null &&
+        _cachedFavRecipesAt != null &&
+        DateTime.now().difference(_cachedFavRecipesAt!) < _favIdsCacheTtl) {
+      return Right(List<RecipeModel>.of(_cachedFavRecipes!));
+    }
+
+    if (_inFlightFavRecipes != null && _cachedFavRecipesUserId == userId) {
+      return _inFlightFavRecipes!;
+    }
+
+    _cachedFavRecipesUserId = userId;
+    final future = _fetchFavoriteRecipes(userId);
+    _inFlightFavRecipes = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightFavRecipes, future)) {
+        _inFlightFavRecipes = null;
+      }
+    }
+  }
+
+  Future<Either<ErrorModel, List<RecipeModel>>> _fetchFavoriteRecipes(
+    String userId,
+  ) async {
     // 1) If offline, read immediately from Drift (0ms, no Supabase warnings!)
     if (!await connectivityService.isConnected) {
       final cached = await appDatabase.getAllCachedFavorites();
@@ -115,10 +173,19 @@ class FavoritesRepoImpl implements FavoritesRepo {
                 jsonDecode(row.recipeJson) as Map<String, dynamic>,
               ))
           .toList();
+      _cachedFavRecipes = recipes;
+      _cachedFavRecipesAt = DateTime.now();
       return Right(recipes);
     }
 
-    // 2) Push any pending offline edits to Supabase BEFORE pulling fresh data
+    // 2) Wait for any in-flight optimistic toggle before pulling fresh data
+    if (_pendingRemoteMutation != null) {
+      try {
+        await _pendingRemoteMutation;
+      } catch (_) {}
+    }
+
+    // 3) Push any pending offline edits to Supabase BEFORE pulling fresh data
     if (await appDatabase.hasPendingSyncForTable('favorites')) {
       await syncService.syncPendingChanges();
     }
@@ -147,21 +214,24 @@ class FavoritesRepoImpl implements FavoritesRepo {
       _cachedFavIdsUserId = userId;
       _cachedFavIds = models.map((r) => r.id).toSet();
       _cachedFavIdsAt = DateTime.now();
+      _cachedFavRecipes = models;
+      _cachedFavRecipesAt = DateTime.now();
       return Right(models);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
     } catch (_) {
       final cached = await appDatabase.getAllCachedFavorites();
       if (cached.isNotEmpty) {
-        return Right(
-          cached
-              .map(
-                (row) => RecipeModel.fromJson(
-                  jsonDecode(row.recipeJson) as Map<String, dynamic>,
-                ),
-              )
-              .toList(),
-        );
+        final models = cached
+            .map(
+              (row) => RecipeModel.fromJson(
+                jsonDecode(row.recipeJson) as Map<String, dynamic>,
+              ),
+            )
+            .toList();
+        _cachedFavRecipes = models;
+        _cachedFavRecipesAt = DateTime.now();
+        return Right(models);
       }
       return const Left(
         ErrorModel(
@@ -183,7 +253,7 @@ class FavoritesRepoImpl implements FavoritesRepo {
       return const Left(ErrorModel(errorMessage: 'يرجى تسجيل الدخول أولاً.'));
     }
 
-    // 1) Local-first update in Drift + memory cache + notify listeners immediately
+    // 1) Local-first update in Drift + RAM caches + notify listeners immediately
     if (_cachedFavIdsUserId == userId && _cachedFavIds != null) {
       if (isCurrentlyFavorite) {
         _cachedFavIds!.remove(recipeId);
@@ -191,6 +261,22 @@ class FavoritesRepoImpl implements FavoritesRepo {
         _cachedFavIds!.add(recipeId);
       }
       _cachedFavIdsAt = DateTime.now();
+    }
+    if (_cachedFavRecipesUserId == userId && _cachedFavRecipes != null) {
+      if (isCurrentlyFavorite) {
+        _cachedFavRecipes =
+            _cachedFavRecipes!.where((r) => r.id != recipeId).toList();
+        _cachedFavRecipesAt = DateTime.now();
+      } else if (recipe != null) {
+        _cachedFavRecipes = [
+          recipe,
+          ..._cachedFavRecipes!.where((r) => r.id != recipeId),
+        ];
+        _cachedFavRecipesAt = DateTime.now();
+      } else {
+        _cachedFavRecipes = null;
+        _cachedFavRecipesAt = null;
+      }
     }
     if (isCurrentlyFavorite) {
       await appDatabase.deleteCachedFavorite(recipeId);
@@ -213,37 +299,38 @@ class FavoritesRepoImpl implements FavoritesRepo {
       'recipe_id': recipeId,
     };
 
-    // 2) If offline -> enqueue in SyncQueue and return immediately!
-    if (!await connectivityService.isConnected) {
-      await appDatabase.enqueueSync(
-        tableName: 'favorites',
-        operation: isCurrentlyFavorite ? 'delete' : 'upsert',
-        recordId: recipeId,
-        payload: isCurrentlyFavorite ? null : jsonEncode(payload),
-      );
-      return const Right(null);
-    }
-
-    // 3) If online -> sync directly with Supabase (enqueue on network error)
-    try {
-      if (isCurrentlyFavorite) {
-        await supabaseClient
-            .from('favorites')
-            .delete()
-            .eq('household_id', userId)
-            .eq('recipe_id', recipeId);
-      } else {
-        await supabaseClient.from('favorites').upsert(payload);
+    // 2) Persist to Supabase in background (instant heart toggle, outbox fallback)
+    _trackRemoteMutation(() async {
+      if (!await connectivityService.isConnected) {
+        await appDatabase.enqueueSync(
+          tableName: 'favorites',
+          operation: isCurrentlyFavorite ? 'delete' : 'upsert',
+          recordId: recipeId,
+          payload: isCurrentlyFavorite ? null : jsonEncode(payload),
+        );
+        return;
       }
-      return const Right(null);
-    } catch (_) {
-      await appDatabase.enqueueSync(
-        tableName: 'favorites',
-        operation: isCurrentlyFavorite ? 'delete' : 'upsert',
-        recordId: recipeId,
-        payload: isCurrentlyFavorite ? null : jsonEncode(payload),
-      );
-      return const Right(null);
-    }
+
+      try {
+        if (isCurrentlyFavorite) {
+          await supabaseClient
+              .from('favorites')
+              .delete()
+              .eq('household_id', userId)
+              .eq('recipe_id', recipeId);
+        } else {
+          await supabaseClient.from('favorites').upsert(payload);
+        }
+      } catch (_) {
+        await appDatabase.enqueueSync(
+          tableName: 'favorites',
+          operation: isCurrentlyFavorite ? 'delete' : 'upsert',
+          recordId: recipeId,
+          payload: isCurrentlyFavorite ? null : jsonEncode(payload),
+        );
+      }
+    });
+
+    return const Right(null);
   }
 }

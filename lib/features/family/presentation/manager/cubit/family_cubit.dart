@@ -160,6 +160,7 @@ class FamilyCubit extends Cubit<FamilyState> {
       pantryItems: _cachedPantry,
       mealHistory: _cachedMealHistory,
       recentlyShownRecipeIds: _shownCandidateIds,
+      mealType: MealType.lunch,
       shuffleSeed: _shuffleSeed,
     );
 

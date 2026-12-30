@@ -134,6 +134,14 @@ abstract class LocaleKeys {
   static const homeMoodQuick = 'home.mood_quick';
   static const homeMoodEconomical = 'home.mood_economical';
   static const homeMoodPantryRescue = 'home.mood_pantry_rescue';
+  static const homeMealBreakfast = 'home.meal_breakfast';
+  static const homeMealLunch = 'home.meal_lunch';
+  static const homeMealDinner = 'home.meal_dinner';
+  static const homeMealSide = 'home.meal_side';
+  static const homeSuggestionsBreakfast = 'home.suggestions_breakfast';
+  static const homeSuggestionsLunch = 'home.suggestions_lunch';
+  static const homeSuggestionsDinner = 'home.suggestions_dinner';
+  static const homeSuggestionsSide = 'home.suggestions_side';
   static const homeReasonReadyFromPantry = 'home.reason_ready_from_pantry';
   static const homeReasonFamilyFavorite = 'home.reason_family_favorite';
   static const homeReasonTasteMatch = 'home.reason_taste_match';
@@ -319,6 +327,9 @@ abstract class LocaleKeys {
   static const recipePartialPantryHint = 'recipe_details.partial_pantry_hint';
   static const recipeOptionalBadge = 'recipe_details.optional_badge';
   static const recipeSubstitutePrefix = 'recipe_details.substitute_prefix';
+  static const recipeSidesTitle = 'recipe_details.sides_title';
+  static const recipeSidesSubtitle = 'recipe_details.sides_subtitle';
+  static const recipeSideReadyShort = 'recipe_details.side_ready_short';
   static const recipeNotesTitle = 'recipe_details.notes_title';
   static const recipeAddNoteBtn = 'recipe_details.add_note_btn';
   static const recipeNotesEmpty = 'recipe_details.notes_empty';

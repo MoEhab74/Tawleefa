@@ -7,6 +7,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:tadbirrah/core/functions/animated_snack_bar.dart';
 import 'package:tadbirrah/core/functions/normalize_arabic.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
@@ -42,7 +43,16 @@ class AddKitchenIngredientBottomSheet extends StatefulWidget {
 
 class _AddKitchenIngredientBottomSheetState
     extends State<AddKitchenIngredientBottomSheet> {
-  static const List<String> _units = ['كيلو', 'جم', 'قطعة', 'لتر', 'علبة'];
+  static const List<String> _units = [
+    'كيلو',
+    'جم',
+    'لتر',
+    'مل',
+    'قطعة',
+    'علبة',
+    'حزمة',
+    'باكو',
+  ];
   static const List<String> _locations = [
     'درج الثلاجة',
     'الفريزر',
@@ -74,12 +84,53 @@ class _AddKitchenIngredientBottomSheetState
   }
 
   void _onSelectIngredient(IngredientModel ingredient) {
+    final defaults = recommendedPantryDefaults(
+      defaultUnit: ingredient.defaultUnit,
+      category: ingredient.category,
+      nameAr: ingredient.nameAr,
+    );
     setState(() {
       _selectedIngredient = ingredient;
-      _selectedUnit =
-          ingredient.defaultUnit.isNotEmpty ? ingredient.defaultUnit : 'كيلو';
-      _quantity = _selectedUnit == 'قطعة' ? 6 : 1;
+      _selectedUnit = defaults.unit;
+      _quantity = defaults.quantity;
     });
+  }
+
+  void _onSelectUnit(String newUnit) {
+    if (newUnit == _selectedUnit) return;
+    final converted = convertPantryQuantity(
+      _quantity,
+      fromUnit: _selectedUnit,
+      toUnit: newUnit,
+    );
+    final isConverted = converted != _quantity;
+    setState(() {
+      _selectedUnit = newUnit;
+      if (isConverted) {
+        _quantity = (newUnit == 'جم' || newUnit == 'مل')
+            ? converted.round().clamp(25, 10000).toDouble()
+            : double.parse(converted.clamp(0.25, 100).toStringAsFixed(2));
+      } else if (newUnit == 'جم') {
+        _quantity = _selectedIngredient?.category == 'توابل' ? 100 : 250;
+      } else if (newUnit == 'مل') {
+        _quantity = 250;
+      } else if (newUnit == 'قطعة') {
+        _quantity = 6;
+      } else {
+        _quantity = 1;
+      }
+    });
+  }
+
+  String _formatSelectedQuantity() {
+    final isWhole = _quantity == _quantity.roundToDouble();
+    final qtyStr = isWhole
+        ? _quantity.toInt().toString()
+        : _quantity
+            .toStringAsFixed(2)
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'\.$'), '');
+    return '$qtyStr $_selectedUnit';
   }
 
   Future<void> _pickDate() async {
@@ -268,11 +319,16 @@ class _AddKitchenIngredientBottomSheetState
                             _QuantityButton(
                               icon: Icons.add_rounded,
                               isPrimary: true,
-                              onTap: () => setState(() => _quantity +=
-                                  _selectedUnit == 'جم' ? 250 : 0.5),
+                              onTap: () {
+                                final step = pantryStepForUnit(
+                                  _selectedUnit,
+                                  category: _selectedIngredient?.category,
+                                );
+                                setState(() => _quantity += step);
+                              },
                             ),
                             Text(
-                              '$_quantity $_selectedUnit',
+                              _formatSelectedQuantity(),
                               style: AppTextStyles.semiBold24.copyWith(
                                 color: context.textPrimary,
                               ),
@@ -281,7 +337,10 @@ class _AddKitchenIngredientBottomSheetState
                               icon: Icons.remove_rounded,
                               isPrimary: false,
                               onTap: () {
-                                final step = _selectedUnit == 'جم' ? 250 : 0.5;
+                                final step = pantryStepForUnit(
+                                  _selectedUnit,
+                                  category: _selectedIngredient?.category,
+                                );
                                 if (_quantity > step) {
                                   setState(() => _quantity -= step);
                                 }
@@ -293,8 +352,7 @@ class _AddKitchenIngredientBottomSheetState
                         _SelectableChipsWrap(
                           items: _units,
                           selectedItem: _selectedUnit,
-                          onSelected: (val) =>
-                              setState(() => _selectedUnit = val),
+                          onSelected: _onSelectUnit,
                         ),
                       ],
                     ),

@@ -1766,6 +1766,240 @@ class CachedHouseholdsCompanion extends UpdateCompanion<CachedHousehold> {
   }
 }
 
+class $CachedRecipesTable extends CachedRecipes
+    with TableInfo<$CachedRecipesTable, CachedRecipe> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CachedRecipesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _recipeIdMeta =
+      const VerificationMeta('recipeId');
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+      'recipe_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameArMeta = const VerificationMeta('nameAr');
+  @override
+  late final GeneratedColumn<String> nameAr = GeneratedColumn<String>(
+      'name_ar', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _recipeJsonMeta =
+      const VerificationMeta('recipeJson');
+  @override
+  late final GeneratedColumn<String> recipeJson = GeneratedColumn<String>(
+      'recipe_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [recipeId, nameAr, recipeJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cached_recipes';
+  @override
+  VerificationContext validateIntegrity(Insertable<CachedRecipe> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('recipe_id')) {
+      context.handle(_recipeIdMeta,
+          recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta));
+    } else if (isInserting) {
+      context.missing(_recipeIdMeta);
+    }
+    if (data.containsKey('name_ar')) {
+      context.handle(_nameArMeta,
+          nameAr.isAcceptableOrUnknown(data['name_ar']!, _nameArMeta));
+    } else if (isInserting) {
+      context.missing(_nameArMeta);
+    }
+    if (data.containsKey('recipe_json')) {
+      context.handle(
+          _recipeJsonMeta,
+          recipeJson.isAcceptableOrUnknown(
+              data['recipe_json']!, _recipeJsonMeta));
+    } else if (isInserting) {
+      context.missing(_recipeJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {recipeId};
+  @override
+  CachedRecipe map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedRecipe(
+      recipeId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}recipe_id'])!,
+      nameAr: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name_ar'])!,
+      recipeJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}recipe_json'])!,
+    );
+  }
+
+  @override
+  $CachedRecipesTable createAlias(String alias) {
+    return $CachedRecipesTable(attachedDatabase, alias);
+  }
+}
+
+class CachedRecipe extends DataClass implements Insertable<CachedRecipe> {
+  final String recipeId;
+  final String nameAr;
+  final String recipeJson;
+  const CachedRecipe(
+      {required this.recipeId, required this.nameAr, required this.recipeJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['recipe_id'] = Variable<String>(recipeId);
+    map['name_ar'] = Variable<String>(nameAr);
+    map['recipe_json'] = Variable<String>(recipeJson);
+    return map;
+  }
+
+  CachedRecipesCompanion toCompanion(bool nullToAbsent) {
+    return CachedRecipesCompanion(
+      recipeId: Value(recipeId),
+      nameAr: Value(nameAr),
+      recipeJson: Value(recipeJson),
+    );
+  }
+
+  factory CachedRecipe.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedRecipe(
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      nameAr: serializer.fromJson<String>(json['nameAr']),
+      recipeJson: serializer.fromJson<String>(json['recipeJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'recipeId': serializer.toJson<String>(recipeId),
+      'nameAr': serializer.toJson<String>(nameAr),
+      'recipeJson': serializer.toJson<String>(recipeJson),
+    };
+  }
+
+  CachedRecipe copyWith(
+          {String? recipeId, String? nameAr, String? recipeJson}) =>
+      CachedRecipe(
+        recipeId: recipeId ?? this.recipeId,
+        nameAr: nameAr ?? this.nameAr,
+        recipeJson: recipeJson ?? this.recipeJson,
+      );
+  CachedRecipe copyWithCompanion(CachedRecipesCompanion data) {
+    return CachedRecipe(
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+      nameAr: data.nameAr.present ? data.nameAr.value : this.nameAr,
+      recipeJson:
+          data.recipeJson.present ? data.recipeJson.value : this.recipeJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedRecipe(')
+          ..write('recipeId: $recipeId, ')
+          ..write('nameAr: $nameAr, ')
+          ..write('recipeJson: $recipeJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(recipeId, nameAr, recipeJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedRecipe &&
+          other.recipeId == this.recipeId &&
+          other.nameAr == this.nameAr &&
+          other.recipeJson == this.recipeJson);
+}
+
+class CachedRecipesCompanion extends UpdateCompanion<CachedRecipe> {
+  final Value<String> recipeId;
+  final Value<String> nameAr;
+  final Value<String> recipeJson;
+  final Value<int> rowid;
+  const CachedRecipesCompanion({
+    this.recipeId = const Value.absent(),
+    this.nameAr = const Value.absent(),
+    this.recipeJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CachedRecipesCompanion.insert({
+    required String recipeId,
+    required String nameAr,
+    required String recipeJson,
+    this.rowid = const Value.absent(),
+  })  : recipeId = Value(recipeId),
+        nameAr = Value(nameAr),
+        recipeJson = Value(recipeJson);
+  static Insertable<CachedRecipe> custom({
+    Expression<String>? recipeId,
+    Expression<String>? nameAr,
+    Expression<String>? recipeJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (recipeId != null) 'recipe_id': recipeId,
+      if (nameAr != null) 'name_ar': nameAr,
+      if (recipeJson != null) 'recipe_json': recipeJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CachedRecipesCompanion copyWith(
+      {Value<String>? recipeId,
+      Value<String>? nameAr,
+      Value<String>? recipeJson,
+      Value<int>? rowid}) {
+    return CachedRecipesCompanion(
+      recipeId: recipeId ?? this.recipeId,
+      nameAr: nameAr ?? this.nameAr,
+      recipeJson: recipeJson ?? this.recipeJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    if (nameAr.present) {
+      map['name_ar'] = Variable<String>(nameAr.value);
+    }
+    if (recipeJson.present) {
+      map['recipe_json'] = Variable<String>(recipeJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedRecipesCompanion(')
+          ..write('recipeId: $recipeId, ')
+          ..write('nameAr: $nameAr, ')
+          ..write('recipeJson: $recipeJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1778,6 +2012,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $CachedFavoritesTable(this);
   late final $CachedHouseholdsTable cachedHouseholds =
       $CachedHouseholdsTable(this);
+  late final $CachedRecipesTable cachedRecipes = $CachedRecipesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1787,7 +2022,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         cachedPantryItems,
         syncQueue,
         cachedFavorites,
-        cachedHouseholds
+        cachedHouseholds,
+        cachedRecipes
       ];
 }
 
@@ -2726,6 +2962,149 @@ typedef $$CachedHouseholdsTableProcessedTableManager = ProcessedTableManager<
     ),
     CachedHousehold,
     PrefetchHooks Function()>;
+typedef $$CachedRecipesTableCreateCompanionBuilder = CachedRecipesCompanion
+    Function({
+  required String recipeId,
+  required String nameAr,
+  required String recipeJson,
+  Value<int> rowid,
+});
+typedef $$CachedRecipesTableUpdateCompanionBuilder = CachedRecipesCompanion
+    Function({
+  Value<String> recipeId,
+  Value<String> nameAr,
+  Value<String> recipeJson,
+  Value<int> rowid,
+});
+
+class $$CachedRecipesTableFilterComposer
+    extends Composer<_$AppDatabase, $CachedRecipesTable> {
+  $$CachedRecipesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get recipeId => $composableBuilder(
+      column: $table.recipeId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get nameAr => $composableBuilder(
+      column: $table.nameAr, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recipeJson => $composableBuilder(
+      column: $table.recipeJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$CachedRecipesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CachedRecipesTable> {
+  $$CachedRecipesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get recipeId => $composableBuilder(
+      column: $table.recipeId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get nameAr => $composableBuilder(
+      column: $table.nameAr, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recipeJson => $composableBuilder(
+      column: $table.recipeJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CachedRecipesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CachedRecipesTable> {
+  $$CachedRecipesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get recipeId =>
+      $composableBuilder(column: $table.recipeId, builder: (column) => column);
+
+  GeneratedColumn<String> get nameAr =>
+      $composableBuilder(column: $table.nameAr, builder: (column) => column);
+
+  GeneratedColumn<String> get recipeJson => $composableBuilder(
+      column: $table.recipeJson, builder: (column) => column);
+}
+
+class $$CachedRecipesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CachedRecipesTable,
+    CachedRecipe,
+    $$CachedRecipesTableFilterComposer,
+    $$CachedRecipesTableOrderingComposer,
+    $$CachedRecipesTableAnnotationComposer,
+    $$CachedRecipesTableCreateCompanionBuilder,
+    $$CachedRecipesTableUpdateCompanionBuilder,
+    (
+      CachedRecipe,
+      BaseReferences<_$AppDatabase, $CachedRecipesTable, CachedRecipe>
+    ),
+    CachedRecipe,
+    PrefetchHooks Function()> {
+  $$CachedRecipesTableTableManager(_$AppDatabase db, $CachedRecipesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CachedRecipesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CachedRecipesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CachedRecipesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> recipeId = const Value.absent(),
+            Value<String> nameAr = const Value.absent(),
+            Value<String> recipeJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CachedRecipesCompanion(
+            recipeId: recipeId,
+            nameAr: nameAr,
+            recipeJson: recipeJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String recipeId,
+            required String nameAr,
+            required String recipeJson,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CachedRecipesCompanion.insert(
+            recipeId: recipeId,
+            nameAr: nameAr,
+            recipeJson: recipeJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CachedRecipesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CachedRecipesTable,
+    CachedRecipe,
+    $$CachedRecipesTableFilterComposer,
+    $$CachedRecipesTableOrderingComposer,
+    $$CachedRecipesTableAnnotationComposer,
+    $$CachedRecipesTableCreateCompanionBuilder,
+    $$CachedRecipesTableUpdateCompanionBuilder,
+    (
+      CachedRecipe,
+      BaseReferences<_$AppDatabase, $CachedRecipesTable, CachedRecipe>
+    ),
+    CachedRecipe,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2740,4 +3119,6 @@ class $AppDatabaseManager {
       $$CachedFavoritesTableTableManager(_db, _db.cachedFavorites);
   $$CachedHouseholdsTableTableManager get cachedHouseholds =>
       $$CachedHouseholdsTableTableManager(_db, _db.cachedHouseholds);
+  $$CachedRecipesTableTableManager get cachedRecipes =>
+      $$CachedRecipesTableTableManager(_db, _db.cachedRecipes);
 }

@@ -18,6 +18,7 @@ import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_co
 import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_details_hero.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_ingredients_card.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_notes_card.dart';
+import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_side_pairings_section.dart';
 import 'package:tadbirrah/features/shopping_list/data/models/shopping_item_model.dart';
 import 'package:tadbirrah/features/shopping_list/data/repos/shopping_repo.dart';
 import 'package:tadbirrah/features/shopping_list/presentation/manager/cubit/shopping_cubit.dart';
@@ -172,6 +173,12 @@ class RecipeDetailsView extends StatelessWidget {
                     },
                   ),
                   const AppSizedBox(height: 16),
+
+                  // 4.5 Smart Side Dish Pairings (shown for main meals)
+                  if (state.suggestedSides.isNotEmpty) ...[
+                    RecipeSidePairingsSection(sides: state.suggestedSides),
+                    const AppSizedBox(height: 16),
+                  ],
 
                   // 5. Personal Cooking Notes
                   RecipeNotesCard(

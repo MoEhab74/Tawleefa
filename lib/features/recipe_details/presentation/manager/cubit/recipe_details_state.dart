@@ -8,6 +8,7 @@ class RecipeDetailsState {
   final bool isFavorite;
   final bool isCookedToday;
   final List<CookingNoteModel> notes;
+  final List<RecommendedRecipeModel> suggestedSides;
   final bool isLoading;
   final bool isSavingNote;
   final bool isLoggingMeal;
@@ -22,6 +23,7 @@ class RecipeDetailsState {
     this.isFavorite = false,
     this.isCookedToday = false,
     this.notes = const [],
+    this.suggestedSides = const [],
     this.isLoading = true,
     this.isSavingNote = false,
     this.isLoggingMeal = false,
@@ -130,6 +132,7 @@ class RecipeDetailsState {
     bool? isFavorite,
     bool? isCookedToday,
     List<CookingNoteModel>? notes,
+    List<RecommendedRecipeModel>? suggestedSides,
     bool? isLoading,
     bool? isSavingNote,
     bool? isLoggingMeal,
@@ -146,6 +149,7 @@ class RecipeDetailsState {
       isFavorite: isFavorite ?? this.isFavorite,
       isCookedToday: isCookedToday ?? this.isCookedToday,
       notes: notes ?? this.notes,
+      suggestedSides: suggestedSides ?? this.suggestedSides,
       isLoading: isLoading ?? this.isLoading,
       isSavingNote: isSavingNote ?? this.isSavingNote,
       isLoggingMeal: isLoggingMeal ?? this.isLoggingMeal,

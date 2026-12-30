@@ -11,6 +11,7 @@ class HomeState {
   final Set<String> favoriteRecipeIds;
   final Set<String> recentMealLogIds;
   final List<MealLogSummary> mealHistory;
+  final MealType selectedMealType;
   final RecommendationMood selectedMood;
   final Set<String> skippedRecipeIds;
   final Set<String> shownRecipeIds;
@@ -28,6 +29,7 @@ class HomeState {
     this.favoriteRecipeIds = const {},
     this.recentMealLogIds = const {},
     this.mealHistory = const [],
+    this.selectedMealType = MealType.lunch,
     this.selectedMood = RecommendationMood.balanced,
     this.skippedRecipeIds = const {},
     this.shownRecipeIds = const {},
@@ -72,6 +74,7 @@ class HomeState {
     Set<String>? favoriteRecipeIds,
     Set<String>? recentMealLogIds,
     List<MealLogSummary>? mealHistory,
+    MealType? selectedMealType,
     RecommendationMood? selectedMood,
     Set<String>? skippedRecipeIds,
     Set<String>? shownRecipeIds,
@@ -89,6 +92,7 @@ class HomeState {
       favoriteRecipeIds: favoriteRecipeIds ?? this.favoriteRecipeIds,
       recentMealLogIds: recentMealLogIds ?? this.recentMealLogIds,
       mealHistory: mealHistory ?? this.mealHistory,
+      selectedMealType: selectedMealType ?? this.selectedMealType,
       selectedMood: selectedMood ?? this.selectedMood,
       skippedRecipeIds: skippedRecipeIds ?? this.skippedRecipeIds,
       shownRecipeIds: shownRecipeIds ?? this.shownRecipeIds,

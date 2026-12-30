@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:tadbirrah/core/functions/normalize_arabic.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
@@ -174,12 +175,12 @@ class KitchenCubit extends Cubit<KitchenState> {
   }
 
   Future<void> incrementQuantity(PantryItemModel item) async {
-    final step = _stepForUnit(item.unit);
+    final step = pantryStepForUnit(item.unit, category: item.category);
     await _changeQuantity(item, item.quantity + step);
   }
 
   Future<void> decrementQuantity(PantryItemModel item) async {
-    final step = _stepForUnit(item.unit);
+    final step = pantryStepForUnit(item.unit, category: item.category);
     final newQty = item.quantity - step;
     if (newQty <= 0) {
       await deleteItem(item.id);
@@ -264,26 +265,34 @@ class KitchenCubit extends Cubit<KitchenState> {
     }
   }
 
-  double _stepForUnit(String unit) {
-    if (unit == 'جم') return 100;
-    if (unit == 'قطعة' || unit == 'علبة' || unit == 'حزمة' || unit == 'باكو') {
-      return 1;
-    }
-    return 0.5;
-  }
-
   ({double quantity, String unit}) _mergeQuantities({
     required double oldQty,
     required String oldUnit,
     required double addQty,
     required String addUnit,
   }) {
-    if (oldUnit == 'جم' && (addUnit == 'كيلو' || addUnit == 'كجم')) {
-      return (quantity: (oldQty / 1000) + addQty, unit: addUnit);
+    if ((oldUnit == 'جم' || oldUnit == 'جرام') &&
+        (addUnit == 'كيلو' || addUnit == 'كجم')) {
+      return (
+        quantity:
+            convertPantryQuantity(oldQty, fromUnit: oldUnit, toUnit: addUnit) +
+                addQty,
+        unit: addUnit,
+      );
     }
-    if ((oldUnit == 'كيلو' || oldUnit == 'كجم') && addUnit == 'جم') {
-      return (quantity: oldQty + (addQty / 1000), unit: oldUnit);
+    if ((oldUnit == 'مل' || oldUnit == 'مللي') && addUnit == 'لتر') {
+      return (
+        quantity:
+            convertPantryQuantity(oldQty, fromUnit: oldUnit, toUnit: addUnit) +
+                addQty,
+        unit: addUnit,
+      );
     }
-    return (quantity: oldQty + addQty, unit: oldUnit);
+    final convertedAdd = convertPantryQuantity(
+      addQty,
+      fromUnit: addUnit,
+      toUnit: oldUnit,
+    );
+    return (quantity: oldQty + convertedAdd, unit: oldUnit);
   }
 }

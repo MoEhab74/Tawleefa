@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
@@ -7,7 +9,17 @@ import 'package:tadbirrah/features/meal_history/data/repos/meal_history_repo.dar
 class MealHistoryRepoImpl implements MealHistoryRepo {
   final SupabaseClient supabaseClient;
 
-  MealHistoryRepoImpl({required this.supabaseClient});
+  static const _cacheTtl = Duration(seconds: 30);
+  String? _cachedUserId;
+  final Map<int, ({List<MealLogModel> logs, DateTime fetchedAt})> _logsCache =
+      {};
+
+  MealHistoryRepoImpl({
+    required this.supabaseClient,
+    Stream<String>? onMealLogged,
+  }) {
+    onMealLogged?.listen((_) => _logsCache.clear());
+  }
 
   String? get _userId => supabaseClient.auth.currentUser?.id;
 
@@ -18,6 +30,17 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
     try {
       final userId = _userId;
       if (userId == null) return const Right([]);
+
+      if (_cachedUserId != userId) {
+        _cachedUserId = userId;
+        _logsCache.clear();
+      }
+
+      final cached = _logsCache[days];
+      if (cached != null &&
+          DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+        return Right(List<MealLogModel>.of(cached.logs));
+      }
 
       final cutoff = DateTime.now()
           .subtract(Duration(days: days))
@@ -39,7 +62,8 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
           .map((e) => MealLogModel.fromJson(e as Map<String, dynamic>))
           .toList();
 
-      return Right(logs);
+      _logsCache[days] = (logs: logs, fetchedAt: DateTime.now());
+      return Right(List<MealLogModel>.of(logs));
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
     } catch (_) {
@@ -62,6 +86,16 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
           .delete()
           .eq('id', logId)
           .eq('household_id', userId);
+
+      // Update cached windows in-place so returning to Meal History is instant.
+      if (_cachedUserId == userId) {
+        for (final entry in _logsCache.entries.toList()) {
+          _logsCache[entry.key] = (
+            logs: entry.value.logs.where((l) => l.id != logId).toList(),
+            fetchedAt: entry.value.fetchedAt,
+          );
+        }
+      }
 
       return const Right(null);
     } on PostgrestException catch (e) {

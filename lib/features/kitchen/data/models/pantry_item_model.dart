@@ -1,3 +1,4 @@
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 
 class PantryItemModel {
@@ -35,10 +36,12 @@ class PantryItemModel {
     return exp.difference(today).inDays;
   }
 
-  bool get isExpired {
-    final days = daysUntilExpiry();
+  bool isExpiredAt([DateTime? reference]) {
+    final days = daysUntilExpiry(reference);
     return days != null && days < 0;
   }
+
+  bool get isExpired => isExpiredAt();
 
   bool get isExpiringToday {
     final days = daysUntilExpiry();
@@ -52,13 +55,8 @@ class PantryItemModel {
     return days != null && days >= 0 && days <= thresholdDays;
   }
 
-  String get formattedQuantity {
-    final isWhole = quantity == quantity.roundToDouble();
-    final numStr = isWhole
-        ? quantity.toInt().toString()
-        : quantity.toStringAsFixed(1);
-    return '$numStr $unit';
-  }
+  String get formattedQuantity =>
+      formatQuantityWithUnit(quantity, unit, category: category);
 
   factory PantryItemModel.fromJson(Map<String, dynamic> json) {
     final ingredientJson = json['ingredients'] as Map<String, dynamic>?;

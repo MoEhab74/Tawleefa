@@ -1,3 +1,5 @@
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
+
 class ShoppingItemModel {
   final String ingredientId;
   final String nameAr;
@@ -17,14 +19,10 @@ class ShoppingItemModel {
     this.isChecked = false,
   });
 
-  /// Formats quantity cleanly (e.g. 1.0 -> "1 كيلو", 0.5 -> "0.5 كيلو").
-  String get formattedQuantity {
-    final rounded = (quantity * 4).round() / 4;
-    final qtyStr = rounded == rounded.roundToDouble()
-        ? rounded.toInt().toString()
-        : rounded.toString();
-    return '$qtyStr $unit';
-  }
+  /// Formats quantity cleanly with smart metric unit conversion
+  /// (e.g. 0.01 كيلو -> "10 جم", 0.04 لتر -> "40 مل", 0.5 كيلو -> "0.5 كيلو").
+  String get formattedQuantity =>
+      formatQuantityWithUnit(quantity, unit, category: category);
 
   ShoppingItemModel copyWith({
     double? quantity,

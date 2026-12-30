@@ -28,10 +28,30 @@ class KitchenRepoImpl implements KitchenRepo {
   List<PantryItemModel>? _cachedPantry;
   DateTime? _cachedPantryAt;
   Future<Either<ErrorModel, List<PantryItemModel>>>? _inFlightGetPantry;
+  Future<void>? _pendingRemoteMutation;
 
   void _invalidatePantryMemoryCache() {
     _cachedPantry = null;
     _cachedPantryAt = null;
+  }
+
+  void _trackRemoteMutation(Future<void> Function() task) {
+    final previous = _pendingRemoteMutation;
+    final next = () async {
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {}
+      }
+      await task();
+    }();
+    _pendingRemoteMutation = next;
+    next.whenComplete(() {
+      if (identical(_pendingRemoteMutation, next)) {
+        _pendingRemoteMutation = null;
+      }
+    });
+    unawaited(next);
   }
 
   KitchenRepoImpl({
@@ -55,9 +75,15 @@ class KitchenRepoImpl implements KitchenRepo {
 
   @override
   Future<List<PantryItemModel>> getCachedPantryItems() async {
+    final userId = _userId;
+    if (userId != null &&
+        _cachedPantryUserId == userId &&
+        _cachedPantry != null) {
+      return List<PantryItemModel>.of(_cachedPantry!);
+    }
+
     final cached = await appDatabase.getAllCachedPantryItems();
     final models = cached.map(_toModel).toList();
-    final userId = _userId;
     if (userId != null) {
       _cachedPantryUserId = userId;
       _cachedPantry = models;
@@ -110,7 +136,14 @@ class KitchenRepoImpl implements KitchenRepo {
       return Right(models);
     }
 
-    // 2) Push any pending offline edits to Supabase BEFORE pulling fresh data
+    // 2) Wait for any in-flight optimistic mutation before pulling fresh data
+    if (_pendingRemoteMutation != null) {
+      try {
+        await _pendingRemoteMutation;
+      } catch (_) {}
+    }
+
+    // 3) Push any pending offline edits to Supabase BEFORE pulling fresh data
     if (await appDatabase.hasPendingSyncForTable('pantry_items')) {
       await syncService.syncPendingChanges();
     }
@@ -167,14 +200,20 @@ class KitchenRepoImpl implements KitchenRepo {
 
     // Smart merge: if this ingredient is already in the pantry, increase its quantity
     // instead of creating a duplicate row.
-    final cachedPantry = await appDatabase.getAllCachedPantryItems();
+    final cachedPantry = cachedPantryItemsSync ?? await getCachedPantryItems();
     final existingIndex =
         cachedPantry.indexWhere((e) => e.ingredientId == ingredientId);
     if (existingIndex != -1) {
       final existing = cachedPantry[existingIndex];
+      final addedInExistingUnit = convertPantryQuantity(
+        safeQuantity,
+        fromUnit: unit,
+        toUnit: existing.unit,
+      );
       return updatePantryItem(
         id: existing.id,
-        quantity: existing.quantity + safeQuantity,
+        quantity: existing.quantity + addedInExistingUnit,
+        expiryDate: expiryDate ?? existing.expiryDate,
       );
     }
 
@@ -200,56 +239,49 @@ class KitchenRepoImpl implements KitchenRepo {
           : null,
     );
 
-    // 2) Save locally in Drift immediately (0ms UI response)
-    _invalidatePantryMemoryCache();
+    // 2) Save locally in Drift + update RAM cache immediately (~1ms UI response)
     await appDatabase.addOrUpdatePantryItem(_toCompanion(localItem));
+    _cachedPantryUserId = userId;
+    _cachedPantry = [localItem, ...cachedPantry];
+    _cachedPantryAt = DateTime.now();
+    _pantryChangesController.add(null);
 
-    // 3) Prepare payload for Supabase to match the local row (same ID, same data)
+    // 3) Persist to Supabase in the background (with offline outbox fallback)
     final payload = <String, dynamic>{
       'id': newId,
       'household_id': userId,
       'ingredient_id': ingredientId,
+      'custom_name': null,
       'quantity': safeQuantity,
       'unit': unit,
       'storage_location': storageLocation,
-      if (expiryDate != null)
-        'expiry_date': expiryDate.toIso8601String().split('T').first,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'expiry_date': expiryDate?.toIso8601String().split('T').first,
     };
 
-    // 3) If offline -> enqueue in SyncQueue and return immediately!
-    if (!await connectivityService.isConnected) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'upsert',
-        recordId: newId,
-        payload: jsonEncode(payload),
-      );
-      _pantryChangesController.add(null);
-      return Right(localItem);
-    }
+    _trackRemoteMutation(() async {
+      if (!await connectivityService.isConnected) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'upsert',
+          recordId: newId,
+          payload: jsonEncode(payload),
+        );
+        return;
+      }
+      try {
+        await supabaseClient.from('pantry_items').upsert(payload);
+      } catch (_) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'upsert',
+          recordId: newId,
+          payload: jsonEncode(payload),
+        );
+      }
+    });
 
-    // 4) If online -> send to Supabase (enqueue if request fails)
-    try {
-      final response = await supabaseClient
-          .from('pantry_items')
-          .upsert(payload)
-          .select('*, ingredients(*)')
-          .single();
-
-      final serverItem = PantryItemModel.fromJson(response);
-      await appDatabase.addOrUpdatePantryItem(_toCompanion(serverItem));
-      _pantryChangesController.add(null);
-      return Right(serverItem);
-    } catch (_) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'upsert',
-        recordId: newId,
-        payload: jsonEncode(payload),
-      );
-      _pantryChangesController.add(null);
-      return Right(localItem);
-    }
+    return Right(localItem);
   }
 
   @override
@@ -264,13 +296,12 @@ class KitchenRepoImpl implements KitchenRepo {
       return const Right({});
     }
 
-    _invalidatePantryMemoryCache();
-
-    // 1) Read existing pantry & ingredients once from Drift (0ms).
-    final cachedPantry = await appDatabase.getAllCachedPantryItems();
+    // 1) Read existing pantry from RAM (0ms) and catalog ingredients once.
+    final cachedPantry = cachedPantryItemsSync ?? await getCachedPantryItems();
     final existingByIngredient = <String, PantryItemModel>{
-      for (final row in cachedPantry)
-        if (row.ingredientId.isNotEmpty) row.ingredientId: _toModel(row),
+      for (final item in cachedPantry)
+        if (item.ingredientId != null && item.ingredientId!.isNotEmpty)
+          item.ingredientId!: item,
     };
 
     final allIngredients = await appDatabase.getAllCachedIngredients();
@@ -278,6 +309,7 @@ class KitchenRepoImpl implements KitchenRepo {
 
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final mutatedById = <String, PantryItemModel>{};
+    final newlyAdded = <PantryItemModel>[];
     final movedIngredientIds = <String>{};
 
     for (final input in items) {
@@ -286,8 +318,13 @@ class KitchenRepoImpl implements KitchenRepo {
 
       final PantryItemModel target;
       if (existing != null) {
+        final addedInExistingUnit = convertPantryQuantity(
+          safeQuantity,
+          fromUnit: input.unit,
+          toUnit: existing.unit,
+        );
         target = existing.copyWith(
-          quantity: existing.quantity + safeQuantity,
+          quantity: existing.quantity + addedInExistingUnit,
           expiryDate: input.expiryDate ?? existing.expiryDate,
         );
       } else {
@@ -311,6 +348,7 @@ class KitchenRepoImpl implements KitchenRepo {
                 )
               : null,
         );
+        newlyAdded.add(target);
       }
 
       existingByIngredient[input.ingredientId] = target;
@@ -318,12 +356,21 @@ class KitchenRepoImpl implements KitchenRepo {
       movedIngredientIds.add(input.ingredientId);
     }
 
-    // 2) Persist all rows locally in Drift in parallel (~5ms).
-    await Future.wait(
-      mutatedById.values.map(
-        (item) => appDatabase.addOrUpdatePantryItem(_toCompanion(item)),
-      ),
+    // 2) Persist all rows locally in ONE atomic SQLite transaction (~2ms).
+    await appDatabase.applyPantryDeductions(
+      deleteIds: const [],
+      updatedItems: mutatedById.values.map(_toCompanion).toList(),
     );
+
+    // Update RAM cache directly & notify listening tabs immediately.
+    final nextPantryList = <PantryItemModel>[
+      ...newlyAdded.reversed,
+      for (final item in cachedPantry) mutatedById[item.id] ?? item,
+    ];
+    _cachedPantryUserId = userId;
+    _cachedPantry = nextPantryList;
+    _cachedPantryAt = DateTime.now();
+    _pantryChangesController.add(null);
 
     // Build uniform-key payloads required by PostgREST bulk upsert.
     final payloads = mutatedById.values
@@ -342,32 +389,31 @@ class KitchenRepoImpl implements KitchenRepo {
         )
         .toList();
 
-    Future<void> enqueueAll() async {
-      await Future.wait(
-        payloads.map(
-          (payload) => appDatabase.enqueueSync(
-            tableName: 'pantry_items',
-            operation: 'upsert',
-            recordId: payload['id'] as String,
-            payload: jsonEncode(payload),
-          ),
-        ),
-      );
-    }
+    // 3) Single batch upsert to Supabase in background (outbox fallback on failure).
+    _trackRemoteMutation(() async {
+      Future<void> enqueueAll() async {
+        await appDatabase.enqueueSyncBatch([
+          for (final payload in payloads)
+            SyncQueueCompanion.insert(
+              targetTable: 'pantry_items',
+              operation: 'upsert',
+              recordId: payload['id'] as String,
+              payload: Value(jsonEncode(payload)),
+            ),
+        ]);
+      }
 
-    // 3) Single batch upsert to Supabase (or queue offline on failure).
-    if (!await connectivityService.isConnected) {
-      await enqueueAll();
-    } else {
+      if (!await connectivityService.isConnected) {
+        await enqueueAll();
+        return;
+      }
       try {
         await supabaseClient.from('pantry_items').upsert(payloads);
       } catch (_) {
         await enqueueAll();
       }
-    }
+    });
 
-    // 4) Notify listening tabs ONCE.
-    _pantryChangesController.add(null);
     return Right(movedIngredientIds);
   }
 
@@ -379,105 +425,130 @@ class KitchenRepoImpl implements KitchenRepo {
     String? storageLocation,
     DateTime? expiryDate,
   }) async {
-    // 1) Update locally in Drift immediately
-    final existingRow = await appDatabase.getCachedPantryItemById(id);
-    if (existingRow == null) {
-      return const Left(
-        ErrorModel(errorMessage: 'تعذر العثور على المكون للتحديث.'),
-      );
+    // 1) Resolve existing item from RAM first (0ms), fallback to Drift.
+    final cachedList = cachedPantryItemsSync;
+    PantryItemModel? existingModel;
+    if (cachedList != null) {
+      for (final item in cachedList) {
+        if (item.id == id) {
+          existingModel = item;
+          break;
+        }
+      }
+    }
+    if (existingModel == null) {
+      final existingRow = await appDatabase.getCachedPantryItemById(id);
+      if (existingRow == null) {
+        return const Left(
+          ErrorModel(errorMessage: 'تعذر العثور على المكون للتحديث.'),
+        );
+      }
+      existingModel = _toModel(existingRow);
     }
 
-    final localItem = _toModel(existingRow).copyWith(
+    final localItem = existingModel.copyWith(
       quantity: quantity,
       unit: unit,
       storageLocation: storageLocation,
       expiryDate: expiryDate,
     );
 
-    _invalidatePantryMemoryCache();
     await appDatabase.addOrUpdatePantryItem(_toCompanion(localItem));
+    final userId = _userId;
+    if (userId != null && cachedList != null) {
+      _cachedPantryUserId = userId;
+      _cachedPantry = [
+        for (final item in cachedList) item.id == id ? localItem : item,
+      ];
+      _cachedPantryAt = DateTime.now();
+    } else {
+      _invalidatePantryMemoryCache();
+    }
+    _pantryChangesController.add(null);
 
     final payload = <String, dynamic>{
       'id': localItem.id,
       'household_id': localItem.householdId,
-      if (localItem.ingredientId != null)
-        'ingredient_id': localItem.ingredientId,
-      if (localItem.customName != null) 'custom_name': localItem.customName,
+      'ingredient_id': localItem.ingredientId,
+      'custom_name': localItem.customName,
       'quantity': localItem.quantity,
       'unit': localItem.unit,
       'storage_location': localItem.storageLocation,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-      if (localItem.expiryDate != null)
-        'expiry_date': localItem.expiryDate!.toIso8601String().split('T').first,
+      'expiry_date': localItem.expiryDate?.toIso8601String().split('T').first,
     };
 
-    // 2) If offline -> enqueue in SyncQueue and return immediately!
-    if (!await connectivityService.isConnected) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'upsert',
-        recordId: id,
-        payload: jsonEncode(payload),
-      );
-      _pantryChangesController.add(null);
-      return Right(localItem);
-    }
+    // 2) Persist to Supabase in background (0ms UI response on +/- taps).
+    _trackRemoteMutation(() async {
+      if (!await connectivityService.isConnected) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'upsert',
+          recordId: id,
+          payload: jsonEncode(payload),
+        );
+        return;
+      }
+      try {
+        await supabaseClient.from('pantry_items').upsert(payload);
+      } catch (_) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'upsert',
+          recordId: id,
+          payload: jsonEncode(payload),
+        );
+      }
+    });
 
-    // 3) If online -> send to Supabase (enqueue if request fails)
-    try {
-      final response = await supabaseClient
-          .from('pantry_items')
-          .upsert(payload)
-          .select('*, ingredients(*)')
-          .single();
-
-      final serverItem = PantryItemModel.fromJson(response);
-      await appDatabase.addOrUpdatePantryItem(_toCompanion(serverItem));
-      _pantryChangesController.add(null);
-      return Right(serverItem);
-    } catch (_) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'upsert',
-        recordId: id,
-        payload: jsonEncode(payload),
-      );
-      _pantryChangesController.add(null);
-      return Right(localItem);
-    }
+    return Right(localItem);
   }
 
   @override
   Future<Either<ErrorModel, void>> deletePantryItem(String id) async {
-    // 1) Delete locally in Drift immediately
-    _invalidatePantryMemoryCache();
+    // 1) Delete locally in Drift + RAM immediately (~1ms UI response)
     await appDatabase.deletePantryItem(id);
-
-    // 2) If offline -> enqueue in SyncQueue and return immediately!
-    if (!await connectivityService.isConnected) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'delete',
-        recordId: id,
-      );
-      _pantryChangesController.add(null);
-      return const Right(null);
+    final userId = _userId;
+    final cachedList = cachedPantryItemsSync;
+    if (userId != null && cachedList != null) {
+      _cachedPantryUserId = userId;
+      _cachedPantry = cachedList.where((item) => item.id != id).toList();
+      _cachedPantryAt = DateTime.now();
+    } else {
+      _invalidatePantryMemoryCache();
     }
+    _pantryChangesController.add(null);
 
-    // 3) If online -> delete from Supabase (enqueue if request fails)
-    try {
-      await supabaseClient.from('pantry_items').delete().eq('id', id);
-      _pantryChangesController.add(null);
-      return const Right(null);
-    } catch (_) {
-      await appDatabase.enqueueSync(
-        tableName: 'pantry_items',
-        operation: 'delete',
-        recordId: id,
-      );
-      _pantryChangesController.add(null);
-      return const Right(null);
-    }
+    // 2) Delete from Supabase in background (outbox fallback on failure)
+    _trackRemoteMutation(() async {
+      if (!await connectivityService.isConnected) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'delete',
+          recordId: id,
+        );
+        return;
+      }
+      try {
+        if (userId != null) {
+          await supabaseClient
+              .from('pantry_items')
+              .delete()
+              .eq('household_id', userId)
+              .eq('id', id);
+        } else {
+          await supabaseClient.from('pantry_items').delete().eq('id', id);
+        }
+      } catch (_) {
+        await appDatabase.enqueueSync(
+          tableName: 'pantry_items',
+          operation: 'delete',
+          recordId: id,
+        );
+      }
+    });
+
+    return const Right(null);
   }
 
   @override
@@ -485,8 +556,8 @@ class KitchenRepoImpl implements KitchenRepo {
     required RecipeModel recipe,
     required int servings,
   }) async {
-    // 1) Read from local Drift cache immediately (0ms) instead of a network round-trip.
-    var pantryItems = await getCachedPantryItems();
+    // 1) Read straight from RAM (0ms), falling back to Drift only if cold.
+    var pantryItems = cachedPantryItemsSync ?? await getCachedPantryItems();
     if (pantryItems.isEmpty) {
       final pantryRes = await getPantryItems();
       final fetched = pantryRes.fold<List<PantryItemModel>?>(
@@ -513,18 +584,21 @@ class KitchenRepoImpl implements KitchenRepo {
     final itemsById = {for (final item in pantryItems) item.id: item};
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final deleteIds = <String>[];
+    final deleteIdSet = <String>{};
+    final updatedById = <String, PantryItemModel>{};
+    final updatedCompanions = <CachedPantryItemsCompanion>[];
     final updatePayloads = <Map<String, dynamic>>[];
-    final localOps = <Future<void>>[];
 
     for (final entry in plan) {
       if (entry.shouldDelete) {
         deleteIds.add(entry.pantryItemId);
-        localOps.add(appDatabase.deletePantryItem(entry.pantryItemId));
+        deleteIdSet.add(entry.pantryItemId);
       } else {
         final existing = itemsById[entry.pantryItemId];
         if (existing == null) continue;
         final updatedItem = existing.copyWith(quantity: entry.newQuantity!);
-        localOps.add(appDatabase.addOrUpdatePantryItem(_toCompanion(updatedItem)));
+        updatedById[updatedItem.id] = updatedItem;
+        updatedCompanions.add(_toCompanion(updatedItem));
         updatePayloads.add(<String, dynamic>{
           'id': updatedItem.id,
           'household_id': updatedItem.householdId,
@@ -540,40 +614,67 @@ class KitchenRepoImpl implements KitchenRepo {
       }
     }
 
-    // 2) Apply all Drift cache mutations in parallel (~5ms).
-    _invalidatePantryMemoryCache();
-    await Future.wait(localOps);
+    // 2) Apply all Drift mutations in ONE atomic SQLite transaction (~1-2ms).
+    await appDatabase.applyPantryDeductions(
+      deleteIds: deleteIds,
+      updatedItems: updatedCompanions,
+    );
 
-    Future<void> enqueueAllOffline() async {
-      final queueOps = <Future<void>>[
-        for (final id in deleteIds)
-          appDatabase.enqueueSync(
-            tableName: 'pantry_items',
-            operation: 'delete',
-            recordId: id,
-          ),
-        for (final payload in updatePayloads)
-          appDatabase.enqueueSync(
-            tableName: 'pantry_items',
-            operation: 'upsert',
-            recordId: payload['id'] as String,
-            payload: jsonEncode(payload),
-          ),
-      ];
-      await Future.wait(queueOps);
+    // 3) Update in-memory cache directly so listening tabs read updated data in 0ms.
+    final nextPantryList = <PantryItemModel>[
+      for (final item in pantryItems)
+        if (!deleteIdSet.contains(item.id)) updatedById[item.id] ?? item,
+    ];
+    final userId = _userId;
+    if (userId != null) {
+      _cachedPantryUserId = userId;
+      _cachedPantry = nextPantryList;
+      _cachedPantryAt = DateTime.now();
+    } else {
+      _invalidatePantryMemoryCache();
     }
 
-    // 3) Persist to Supabase in a single parallel batch (at most 1 delete + 1 upsert).
-    if (!await connectivityService.isConnected) {
-      await enqueueAllOffline();
-    } else {
+    // 4) Notify all listening tabs IMMEDIATELY without waiting on network RTT.
+    _pantryChangesController.add(null);
+
+    // 5) Persist to Supabase in the background (1 parallel batch, offline outbox fallback).
+    _trackRemoteMutation(() async {
+      Future<void> enqueueAllOffline() async {
+        await appDatabase.enqueueSyncBatch([
+          for (final id in deleteIds)
+            SyncQueueCompanion.insert(
+              targetTable: 'pantry_items',
+              operation: 'delete',
+              recordId: id,
+            ),
+          for (final payload in updatePayloads)
+            SyncQueueCompanion.insert(
+              targetTable: 'pantry_items',
+              operation: 'upsert',
+              recordId: payload['id'] as String,
+              payload: Value(jsonEncode(payload)),
+            ),
+        ]);
+      }
+
+      if (!await connectivityService.isConnected) {
+        await enqueueAllOffline();
+        return;
+      }
+
       try {
         final remoteOps = <Future<void>>[
           if (deleteIds.isNotEmpty)
-            supabaseClient
-                .from('pantry_items')
-                .delete()
-                .inFilter('id', deleteIds),
+            userId != null
+                ? supabaseClient
+                    .from('pantry_items')
+                    .delete()
+                    .eq('household_id', userId)
+                    .inFilter('id', deleteIds)
+                : supabaseClient
+                    .from('pantry_items')
+                    .delete()
+                    .inFilter('id', deleteIds),
           if (updatePayloads.isNotEmpty)
             supabaseClient.from('pantry_items').upsert(updatePayloads),
         ];
@@ -581,10 +682,8 @@ class KitchenRepoImpl implements KitchenRepo {
       } catch (_) {
         await enqueueAllOffline();
       }
-    }
+    });
 
-    // 4) Notify all listening tabs exactly ONCE instead of N times.
-    _pantryChangesController.add(null);
     return Right(plan.length);
   }
 

@@ -20,6 +20,9 @@
 -keep class com.google.android.gms.** { *; }
 -dontwarn com.google.android.gms.**
 
+# Flutter optional Play Store Deferred Components (not used unless enabled)
+-dontwarn com.google.android.play.core.**
+
 # Suppress harmless warnings from optional transitive references
 -dontwarn org.joda.time.**
 -dontwarn javax.annotation.**

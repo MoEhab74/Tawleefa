@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_ingredient_model.dart';
@@ -47,6 +48,7 @@ void main() {
     required String name,
     required String category,
     required List<RecipeIngredientModel> ingredients,
+    List<String> mealTypes = const ['lunch'],
     int prepMin = 10,
     int cookMin = 20,
     int baseServings = 4,
@@ -55,6 +57,7 @@ void main() {
       id: id,
       nameAr: name,
       category: category,
+      mealTypes: mealTypes,
       prepTimeMin: prepMin,
       cookTimeMin: cookMin,
       baseServings: baseServings,
@@ -380,6 +383,145 @@ void main() {
 
       expect(result.first.recipe.id, 'r3');
       expect(result.last.recipe.id, 'r1');
+    });
+
+    test('expired pantry items are excluded from availability and deductions',
+        () {
+      final milk = ing('milk', 'حليب', price: 45);
+      final recipe = makeRecipe(
+        id: 'r_milk',
+        name: 'أرز باللبن',
+        category: 'اقتصادي',
+        ingredients: [reqIng('r_milk', milk, qty: 1)],
+      );
+      final expiredMilk = pantry(
+        milk,
+        qty: 2,
+        expiryDate: fixedNow.subtract(const Duration(days: 1)),
+      );
+
+      final result = engine.recommend(
+        allRecipes: [recipe],
+        household: baseHousehold,
+        pantryItems: [expiredMilk],
+        enableDiversity: false,
+        now: fixedNow,
+      );
+
+      expect(result.length, 1);
+      expect(result.first.availableCount, 0);
+      expect(result.first.matchPercent, 0);
+      expect(result.first.missingCostEgp, 45);
+      expect(result.first.rescuedIngredientNames, isEmpty);
+
+      final deductions = computePantryDeductions(
+        pantryItems: [expiredMilk],
+        recipeIngredients: recipe.ingredients,
+        baseServings: recipe.baseServings,
+        servings: 4,
+        referenceTime: fixedNow,
+      );
+      expect(deductions, isEmpty);
+    });
+
+    test('formats small kilo/liter quantities as grams/ml and never as 0', () {
+      expect(formatQuantityWithUnit(0.015, 'كيلو', category: 'توابل'), '15 جم');
+      expect(formatQuantityWithUnit(0.010, 'كيلو', category: 'توابل'), '10 جم');
+      expect(formatQuantityWithUnit(0.250, 'كيلو', category: 'توابل'), '250 جم');
+      expect(formatQuantityWithUnit(0.050, 'كيلو', category: 'زيوت وصلصات'), '50 جم');
+      expect(formatQuantityWithUnit(0.030, 'كيلو', category: 'خضار'), '30 جم');
+      expect(formatQuantityWithUnit(0.040, 'لتر', category: 'زيوت وصلصات'), '40 مل');
+      expect(formatQuantityWithUnit(0.500, 'كيلو', category: 'خضار'), '0.5 كيلو');
+      expect(formatQuantityWithUnit(0.250, 'كيلو', category: 'خضار'), '0.25 كيلو');
+      expect(formatQuantityWithUnit(0.100, 'علبة', category: 'زيوت وصلصات'), '0.1 علبة');
+
+      final cuminDefaults = recommendedPantryDefaults(
+        defaultUnit: 'كيلو',
+        category: 'توابل',
+        nameAr: 'كمون',
+      );
+      expect(cuminDefaults.unit, 'جم');
+      expect(cuminDefaults.quantity, 100);
+
+      final garlicDefaults = recommendedPantryDefaults(
+        defaultUnit: 'كيلو',
+        category: 'خضار',
+        nameAr: 'ثوم',
+      );
+      expect(garlicDefaults.unit, 'جم');
+      expect(garlicDefaults.quantity, 250);
+    });
+
+    test('filters recommendations by mealType and picks default by time of day',
+        () {
+      expect(
+        MealType.defaultForTime(DateTime(2026, 5, 11, 8, 30)),
+        MealType.breakfast,
+      );
+      expect(
+        MealType.defaultForTime(DateTime(2026, 5, 11, 13, 0)),
+        MealType.lunch,
+      );
+      expect(
+        MealType.defaultForTime(DateTime(2026, 5, 11, 20, 0)),
+        MealType.dinner,
+      );
+
+      final eggs = ing('eggs', 'بيض', price: 30);
+      final chicken = ing('chicken', 'فراخ', price: 110);
+      final beet = ing('beet', 'بنجر', price: 25);
+
+      final breakfastDish = makeRecipe(
+        id: 'r_breakfast',
+        name: 'شكشوكة',
+        category: 'شعبي',
+        mealTypes: const ['breakfast', 'dinner'],
+        ingredients: [reqIng('r_breakfast', eggs)],
+      );
+      final lunchDish = makeRecipe(
+        id: 'r_lunch',
+        name: 'صينية فراخ',
+        category: 'فراخ',
+        mealTypes: const ['lunch'],
+        ingredients: [reqIng('r_lunch', chicken)],
+      );
+      final sideDish = makeRecipe(
+        id: 'r_side',
+        name: 'سلطة بنجر',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('r_side', beet)],
+      );
+
+      final all = [breakfastDish, lunchDish, sideDish];
+
+      final lunchRes = engine.recommend(
+        allRecipes: all,
+        household: baseHousehold,
+        pantryItems: const [],
+        mealType: MealType.lunch,
+        now: fixedNow,
+      );
+      expect(lunchRes.map((r) => r.recipe.id), ['r_lunch']);
+
+      final breakfastRes = engine.recommend(
+        allRecipes: all,
+        household: baseHousehold,
+        pantryItems: const [],
+        mealType: MealType.breakfast,
+        now: fixedNow,
+      );
+      expect(breakfastRes.map((r) => r.recipe.id), ['r_breakfast']);
+
+      final sides = engine.recommendSidePairings(
+        mainRecipe: lunchDish,
+        allRecipes: all,
+        household: baseHousehold,
+        pantryItems: [pantry(beet)],
+        now: fixedNow,
+      );
+      expect(sides.map((r) => r.recipe.id), ['r_side']);
+      expect(sides.first.missingCostEgp, 0);
     });
   });
 }

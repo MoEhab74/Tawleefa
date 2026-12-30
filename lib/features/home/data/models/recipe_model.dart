@@ -6,6 +6,7 @@ class RecipeModel {
   final String? descriptionAr;
   final String? imageUrl;
   final String category;
+  final List<String> mealTypes;
   final int prepTimeMin;
   final int cookTimeMin;
   final String difficulty;
@@ -19,6 +20,7 @@ class RecipeModel {
     this.descriptionAr,
     this.imageUrl,
     required this.category,
+    this.mealTypes = const ['lunch'],
     this.prepTimeMin = 15,
     this.cookTimeMin = 30,
     this.difficulty = 'easy',
@@ -29,10 +31,20 @@ class RecipeModel {
 
   int get totalTimeMin => prepTimeMin + cookTimeMin;
 
+  bool supportsMealType(String type) => mealTypes.contains(type);
+
+  bool get isSideDish => mealTypes.contains('side');
+
   factory RecipeModel.fromJson(Map<String, dynamic> json) {
     final rawSteps = json['steps'] as List<dynamic>? ?? const [];
     final rawIngredients =
         json['recipe_ingredients'] as List<dynamic>? ?? const [];
+    final rawMealTypes = json['meal_types'] as List<dynamic>?;
+    final parsedMealTypes = rawMealTypes
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
 
     return RecipeModel(
       id: json['id'] as String? ?? '',
@@ -40,6 +52,8 @@ class RecipeModel {
       descriptionAr: json['description_ar'] as String?,
       imageUrl: json['image_url'] as String?,
       category: json['category'] as String? ?? '',
+      mealTypes:
+          parsedMealTypes.isNotEmpty ? parsedMealTypes : const ['lunch'],
       prepTimeMin: (json['prep_time_min'] as num?)?.toInt() ?? 15,
       cookTimeMin: (json['cook_time_min'] as num?)?.toInt() ?? 30,
       difficulty: json['difficulty'] as String? ?? 'easy',
@@ -60,6 +74,7 @@ class RecipeModel {
       if (descriptionAr != null) 'description_ar': descriptionAr,
       if (imageUrl != null) 'image_url': imageUrl,
       'category': category,
+      'meal_types': mealTypes,
       'prep_time_min': prepTimeMin,
       'cook_time_min': cookTimeMin,
       'difficulty': difficulty,

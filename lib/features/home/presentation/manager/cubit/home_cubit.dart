@@ -27,6 +27,7 @@ class HomeCubit extends Cubit<HomeState> {
   late final StreamSubscription<void> _pantrySub;
   late final StreamSubscription<HouseholdModel> _householdSub;
   late final StreamSubscription<String> _mealLoggedSub;
+  late final StreamSubscription<List<RecipeModel>> _recipesCatalogSub;
   final NotificationSchedulerService notificationScheduler;
   final LocalNotificationService localNotifications;
 
@@ -39,12 +40,52 @@ class HomeCubit extends Cubit<HomeState> {
     required this.recommendationEngine,
     required this.notificationScheduler,
     required this.localNotifications,
-  }) : super(const HomeState()) {
+  }) : super(
+          HomeState(
+            selectedMealType: MealType.defaultForTime(DateTime.now()),
+          ),
+        ) {
     _favoritesSub = favoritesRepo.onFavoritesChanged.listen(_onFavoriteChanged);
     _pantrySub = kitchenRepo.onPantryChanged.listen((_) => _refreshPantry());
     _householdSub =
         householdRepo.onHouseholdChanged.listen(_onHouseholdChanged);
     _mealLoggedSub = recipeDetailsRepo.onMealLogged.listen(_onMealLogged);
+    _recipesCatalogSub =
+        homeRepo.onRecipesCatalogUpdated.listen(_onRecipesCatalogUpdated);
+  }
+
+  void _onRecipesCatalogUpdated(List<RecipeModel> updatedRecipes) {
+    if (isClosed || updatedRecipes.isEmpty) return;
+    final household = state.household;
+    if (household == null) {
+      emit(state.copyWith(allRecipes: updatedRecipes));
+      return;
+    }
+
+    final recommendations = _computeRecommendations(
+      allRecipes: updatedRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: state.shownRecipeIds,
+      mood: state.selectedMood,
+      shuffleSeed: state.shuffleSeed,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(state.copyWith(
+      allRecipes: updatedRecipes,
+      recommendedRecipes: recommendations,
+    ));
+    _syncNotifications(
+      household: household,
+      allRecipes: updatedRecipes,
+      pantryItems: state.pantryItems,
+      recentMealLogRecipeIds: state.recentMealLogIds,
+    );
   }
 
   List<RecommendedRecipeModel> _computeRecommendations({
@@ -58,6 +99,7 @@ class HomeCubit extends Cubit<HomeState> {
     required Set<String> shownRecipeIds,
     required RecommendationMood mood,
     required int shuffleSeed,
+    MealType? mealType,
     double? budgetOverride,
   }) {
     return recommendationEngine.recommend(
@@ -70,6 +112,7 @@ class HomeCubit extends Cubit<HomeState> {
       skippedRecipeIds: skippedRecipeIds,
       recentlyShownRecipeIds: shownRecipeIds,
       budgetOverride: budgetOverride,
+      mealType: mealType ?? state.selectedMealType,
       mood: mood,
       shuffleSeed: shuffleSeed,
     );
@@ -302,6 +345,41 @@ class HomeCubit extends Cubit<HomeState> {
           requestPermissionIfEnabled: true,
         );
       },
+    );
+  }
+
+  /// Switch active meal slot (breakfast/lunch/dinner/side) with 0ms local re-rank
+  void selectMealType(MealType mealType) {
+    if (state.selectedMealType == mealType) return;
+    if (state.allRecipes.isEmpty) {
+      emit(state.copyWith(selectedMealType: mealType));
+      return;
+    }
+
+    final household = state.household ?? const HouseholdModel(id: '');
+    final recommendations = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mealType: mealType,
+      mood: state.selectedMood,
+      shuffleSeed: 0,
+      budgetOverride: state.activeBudget,
+    );
+
+    emit(
+      state.copyWith(
+        selectedMealType: mealType,
+        recommendedRecipes: recommendations,
+        shownRecipeIds: const {},
+        shuffleSeed: 0,
+        currentOffset: 0,
+      ),
     );
   }
 
@@ -551,6 +629,7 @@ class HomeCubit extends Cubit<HomeState> {
     _pantrySub.cancel();
     _householdSub.cancel();
     _mealLoggedSub.cancel();
+    _recipesCatalogSub.cancel();
     return super.close();
   }
 }

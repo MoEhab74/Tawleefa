@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
 import 'package:tadbirrah/features/shopping_list/data/models/shopping_item_model.dart';
 import 'package:tadbirrah/features/shopping_list/data/repos/shopping_repo.dart';
@@ -75,16 +76,19 @@ class ShoppingCubit extends Cubit<ShoppingState> {
       clearFeedback: true,
     ));
 
-    final batchInputs = checkedItems
-        .map(
-          (item) => PantryBatchItemInput(
-            ingredientId: item.ingredientId,
-            quantity: item.quantity,
-            unit: item.unit,
-            storageLocation: _defaultStorageLocation(item.category),
-          ),
-        )
-        .toList();
+    final batchInputs = checkedItems.map((item) {
+      final normalized = normalizeDisplayQuantity(
+        item.quantity,
+        item.unit,
+        category: item.category,
+      );
+      return PantryBatchItemInput(
+        ingredientId: item.ingredientId,
+        quantity: normalized.quantity,
+        unit: normalized.unit,
+        storageLocation: _defaultStorageLocation(item.category),
+      );
+    }).toList();
 
     final batchRes = await kitchenRepo.addPantryItemsBatch(batchInputs);
     if (isClosed) return;

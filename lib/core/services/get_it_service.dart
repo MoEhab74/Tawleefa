@@ -181,7 +181,11 @@ Future<void> setupGetIt() async {
 
   // Home
   getIt.registerLazySingleton<HomeRepo>(
-    () => HomeRepoImpl(supabaseClient: getIt<SupabaseClient>()),
+    () => HomeRepoImpl(
+      supabaseClient: getIt<SupabaseClient>(),
+      appDatabase: getIt<AppDatabase>(),
+      onMealLogged: getIt<RecipeDetailsRepo>().onMealLogged,
+    ),
   );
 
   getIt.registerLazySingleton<RecipeRecommendationEngine>(
@@ -224,6 +228,8 @@ Future<void> setupGetIt() async {
       kitchenRepo: getIt<KitchenRepo>(),
       favoritesRepo: getIt<FavoritesRepo>(),
       shoppingRepo: getIt<ShoppingRepo>(),
+      homeRepo: getIt<HomeRepo>(),
+      recommendationEngine: getIt<RecipeRecommendationEngine>(),
     ),
   );
 
@@ -239,7 +245,10 @@ Future<void> setupGetIt() async {
 
   // Meal History
   getIt.registerLazySingleton<MealHistoryRepo>(
-    () => MealHistoryRepoImpl(supabaseClient: getIt<SupabaseClient>()),
+    () => MealHistoryRepoImpl(
+      supabaseClient: getIt<SupabaseClient>(),
+      onMealLogged: getIt<RecipeDetailsRepo>().onMealLogged,
+    ),
   );
 
   getIt.registerFactory<MealHistoryCubit>(
