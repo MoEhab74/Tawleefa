@@ -190,6 +190,13 @@ abstract class LocaleKeys {
   static const kitchenEmptyTitle = 'kitchen.empty_title';
   static const kitchenEmptySubtitle = 'kitchen.empty_subtitle';
   static const kitchenEmptyCta = 'kitchen.empty_cta';
+  static const kitchenQuickStaplesCta = 'kitchen.quick_staples_cta';
+  static const kitchenQuickStaplesTitle = 'kitchen.quick_staples_title';
+  static const kitchenQuickStaplesSubtitle = 'kitchen.quick_staples_subtitle';
+  static const kitchenQuickStaplesSelectAll = 'kitchen.quick_staples_select_all';
+  static const kitchenQuickStaplesClearAll = 'kitchen.quick_staples_clear_all';
+  static const kitchenQuickStaplesAddBtn = 'kitchen.quick_staples_add_btn';
+  static const kitchenQuickStaplesSuccess = 'kitchen.quick_staples_success';
   static const kitchenDeletedMessage = 'kitchen.deleted_message';
   static const kitchenSmartTipTitle = 'kitchen.smart_tip_title';
   static const kitchenSmartTipBadge = 'kitchen.smart_tip_badge';
@@ -296,8 +303,15 @@ abstract class LocaleKeys {
   static const setupPickBudgetPlaceholder = 'setup.pick_budget_placeholder';
   static const setupBudgetEgpFull = 'setup.budget_egp_full';
   static const setupBudgetEgpShort = 'setup.budget_egp_short';
+  static const setupBudgetSoftHint = 'setup.budget_soft_hint';
   static const setupPreferredMealsTitle = 'setup.preferred_meals_title';
   static const setupDislikedSectionTitle = 'setup.disliked_section_title';
+  static const setupQuickExcludeGroupsTitle =
+      'setup.quick_exclude_groups_title';
+  static const setupGroupSeafood = 'setup.group_seafood';
+  static const setupGroupHaresh = 'setup.group_haresh';
+  static const setupGroupSpicy = 'setup.group_spicy';
+  static const setupDoneBtn = 'setup.done_btn';
   static const setupSaveAndStart = 'setup.save_and_start';
   static const setupSaveSuccess = 'setup.save_success';
   static const setupIncompleteError = 'setup.incomplete_error';

@@ -53,8 +53,16 @@ class _HouseholdViewState extends State<HouseholdView> {
     final cubit = context.read<HouseholdSetupCubit>();
 
     return BlocListener<HouseholdSetupCubit, HouseholdSetupState>(
-      listenWhen: (previous, current) => previous.status != current.status,
+      listenWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.familyName != current.familyName,
       listener: (context, state) {
+        if (_nameController.text.isEmpty && state.familyName.isNotEmpty) {
+          _nameController.text = state.familyName;
+          _nameController.selection = TextSelection.collapsed(
+            offset: state.familyName.length,
+          );
+        }
         if (state.status == HouseholdSetupStatus.success) {
           AppSnackBar.showSuccess(
             context,
@@ -103,11 +111,14 @@ class _HouseholdViewState extends State<HouseholdView> {
                   },
                 ),
                 const AppSizedBox(height: 16),
-                BlocSelector<HouseholdSetupCubit, HouseholdSetupState, int?>(
-                  selector: (state) => state.selectedBudget,
-                  builder: (context, selectedBudget) {
+                BlocBuilder<HouseholdSetupCubit, HouseholdSetupState>(
+                  buildWhen: (previous, current) =>
+                      previous.selectedBudget != current.selectedBudget ||
+                      previous.familySize != current.familySize,
+                  builder: (context, state) {
                     return DailyBudgetCard(
-                      selectedBudget: selectedBudget,
+                      selectedBudget: state.selectedBudget,
+                      familySize: state.familySize,
                       onBudgetSelected: cubit.selectBudget,
                     );
                   },

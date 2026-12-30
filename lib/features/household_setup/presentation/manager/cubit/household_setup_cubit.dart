@@ -4,6 +4,7 @@ import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/services/household_setup_service.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 
 part 'household_setup_state.dart';
 
@@ -16,18 +17,42 @@ class HouseholdSetupCubit extends Cubit<HouseholdSetupState> {
     required this.householdRepo,
   }) : super(const HouseholdSetupState());
 
-  Future<void> loadIngredients({int previewLimit = 5}) async {
+  Future<void> loadIngredients({int previewLimit = 8}) async {
     if (state.allIngredients.isNotEmpty) return;
     emit(state.copyWith(isLoadingIngredients: true));
-    final result = await householdRepo.getAllIngredients();
+
+    final ingredientsFuture = householdRepo.getAllIngredients();
+    final householdFuture = householdRepo.getHousehold();
+
+    final result = await ingredientsFuture;
+    final householdRes = await householdFuture;
     if (isClosed) return;
+
+    // Pre-fill family name captured during Sign Up (skip generic default 'بيتنا').
+    String? prefilledName;
+    if (state.familyName.trim().isEmpty) {
+      householdRes.fold((_) {}, (household) {
+        final trimmed = household.name.trim();
+        if (trimmed.isNotEmpty && trimmed != 'بيتنا') {
+          prefilledName = trimmed;
+        }
+      });
+    }
+
     result.fold(
-      (error) => emit(state.copyWith(isLoadingIngredients: false)),
+      (error) => emit(state.copyWith(
+        familyName: prefilledName ?? state.familyName,
+        isLoadingIngredients: false,
+      )),
       (ingredients) {
-        final shuffled = List<IngredientModel>.of(ingredients)..shuffle();
+        final preview = HouseholdPreferencesHelper.pickCuratedDislikedPreview(
+          ingredients,
+          limit: previewLimit,
+        );
         emit(state.copyWith(
+          familyName: prefilledName ?? state.familyName,
           allIngredients: ingredients,
-          previewDislikedIngredients: shuffled.take(previewLimit).toList(),
+          previewDislikedIngredients: preview,
           isLoadingIngredients: false,
         ));
       },
@@ -103,6 +128,13 @@ class HouseholdSetupCubit extends Cubit<HouseholdSetupState> {
     }
     emit(state.copyWith(
       dislikedIngredientIds: updated,
+      status: HouseholdSetupStatus.initial,
+    ));
+  }
+
+  void setDislikedIngredients(Set<String> ingredientIds) {
+    emit(state.copyWith(
+      dislikedIngredientIds: Set<String>.of(ingredientIds),
       status: HouseholdSetupStatus.initial,
     ));
   }

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
@@ -12,16 +13,23 @@ class DailyBudgetCard extends StatelessWidget {
     super.key,
     required this.selectedBudget,
     required this.onBudgetSelected,
-    this.presets = const [100, 150, 200, 250],
+    this.familySize = 4,
+    this.presets,
   });
 
   final int? selectedBudget;
   final ValueChanged<int> onBudgetSelected;
-  final List<int> presets;
+  final int familySize;
+  final List<int>? presets;
 
   @override
   Widget build(BuildContext context) {
     final _ = context.locale;
+    final effectivePresets = presets ??
+        HouseholdPreferencesHelper.budgetPresetsForFamilySize(
+          familySize,
+          currentBudget: selectedBudget,
+        );
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(20.r),
@@ -59,7 +67,7 @@ class DailyBudgetCard extends StatelessWidget {
           Wrap(
             spacing: 8.w,
             runSpacing: 8.h,
-            children: presets.map((amount) {
+            children: effectivePresets.map((amount) {
               final isSelected = selectedBudget == amount;
               return GestureDetector(
                 onTap: () => onBudgetSelected(amount),
@@ -94,6 +102,13 @@ class DailyBudgetCard extends StatelessWidget {
                 ),
               );
             }).toList(),
+          ),
+          const AppSizedBox(height: 12),
+          Text(
+            LocaleKeys.setupBudgetSoftHint.tr(),
+            style: AppTextStyles.regular12.copyWith(
+              color: context.textSecondary,
+            ),
           ),
         ],
       ),

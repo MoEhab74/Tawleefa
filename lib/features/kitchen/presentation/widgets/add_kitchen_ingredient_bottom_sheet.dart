@@ -21,9 +21,9 @@ import 'package:tadbirrah/features/kitchen/presentation/manager/cubit/kitchen_cu
 class AddKitchenIngredientBottomSheet extends StatefulWidget {
   const AddKitchenIngredientBottomSheet({super.key});
 
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(BuildContext context) async {
     final cubit = context.read<KitchenCubit>();
-    return showModalBottomSheet<void>(
+    final addedName = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
@@ -34,6 +34,13 @@ class AddKitchenIngredientBottomSheet extends StatefulWidget {
         child: const AddKitchenIngredientBottomSheet(),
       ),
     );
+
+    if (addedName != null && addedName.isNotEmpty && context.mounted) {
+      AppSnackBar.showSuccess(
+        context,
+        message: 'تمت إضافة $addedName لمطبخك بنجاح!',
+      );
+    }
   }
 
   @override
@@ -160,11 +167,7 @@ class _AddKitchenIngredientBottomSheetState
     );
 
     if (success && mounted) {
-      Navigator.of(context).pop();
-      AppSnackBar.showSuccess(
-        context,
-        message: 'تمت إضافة ${_selectedIngredient!.nameAr} لمطبخك بنجاح!',
-      );
+      Navigator.of(context).pop(_selectedIngredient!.nameAr);
     }
   }
 

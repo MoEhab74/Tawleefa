@@ -18,6 +18,7 @@ import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_category
 import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_empty_state.dart';
 import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_header_section.dart';
 import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_ingredient_card.dart';
+import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_starter_staples_sheet.dart';
 
 class KitchenView extends StatelessWidget {
   const KitchenView({super.key});
@@ -103,6 +104,8 @@ class KitchenView extends StatelessWidget {
                             KitchenEmptyState(
                               onAddTap: () =>
                                   AddKitchenIngredientBottomSheet.show(context),
+                              onQuickStaplesTap: () =>
+                                  KitchenStarterStaplesSheet.show(context),
                             )
                           else ...[
                             const AppSizedBox(height: 14),

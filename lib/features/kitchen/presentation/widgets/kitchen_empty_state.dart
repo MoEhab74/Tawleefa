@@ -13,10 +13,12 @@ class KitchenEmptyState extends StatelessWidget {
   const KitchenEmptyState({
     super.key,
     required this.onAddTap,
+    this.onQuickStaplesTap,
     this.isSearchResult = false,
   });
 
   final VoidCallback onAddTap;
+  final VoidCallback? onQuickStaplesTap;
   final bool isSearchResult;
 
   @override
@@ -178,6 +180,36 @@ class KitchenEmptyState extends StatelessWidget {
               onPressed: onAddTap,
             ),
           ),
+          if (!isSearchResult && onQuickStaplesTap != null) ...[
+            const AppSizedBox(height: 12),
+            SizedBox(
+              width: 240.w,
+              child: OutlinedButton.icon(
+                onPressed: onQuickStaplesTap,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: Size(double.infinity, 46.h),
+                  side: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.45),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  backgroundColor: context.cardBg,
+                ),
+                icon: Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18.sp,
+                  color: AppColors.primary,
+                ),
+                label: Text(
+                  LocaleKeys.kitchenQuickStaplesCta.tr(),
+                  style: AppTextStyles.semiBold12.copyWith(
+                    color: context.accentPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

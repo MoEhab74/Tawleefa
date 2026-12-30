@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
@@ -17,7 +18,8 @@ class EditBudgetBottomSheet extends StatelessWidget {
   final int currentBudget;
   final ValueChanged<double> onBudgetSelected;
 
-  static const List<int> _budgetOptions = [75, 100, 150, 200, 250, 300, 400];
+  static const List<int> _budgetOptions =
+      HouseholdPreferencesHelper.allBudgetPresets;
 
   static Future<void> show(
     BuildContext context, {

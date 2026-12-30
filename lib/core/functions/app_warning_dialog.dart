@@ -106,23 +106,28 @@ Future<bool?> showAppWarningDialog(
                   Row(
                     children: [
                       Expanded(
-                        child: SizedBox(
-                          height: 46.h,
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: ctx.softSurface,
-                              foregroundColor: ctx.textPrimary,
-                              side: BorderSide(color: ctx.cardBorder),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14.r),
-                              ),
-                              elevation: 0,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: Size(0, 46.h),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10.w,
+                              vertical: 10.h,
                             ),
+                            backgroundColor: ctx.softSurface,
+                            foregroundColor: ctx.textPrimary,
+                            side: BorderSide(color: ctx.cardBorder),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14.r),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
                               cancelText,
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
                               style: AppTextStyles.semiBold14.copyWith(
                                 color: ctx.textPrimary,
                               ),
@@ -132,27 +137,32 @@ Future<bool?> showAppWarningDialog(
                       ),
                       const AppSizedBox(width: 10),
                       Expanded(
-                        child: SizedBox(
-                          height: 46.h,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.of(ctx).pop(true);
-                              onConfirm?.call();
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isDestructive
-                                  ? AppColors.error
-                                  : AppColors.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14.r),
-                              ),
-                              elevation: 0,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop(true);
+                            onConfirm?.call();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: Size(0, 46.h),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10.w,
+                              vertical: 10.h,
                             ),
+                            backgroundColor: isDestructive
+                                ? AppColors.error
+                                : AppColors.primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14.r),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
                               confirmText,
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
                               style: AppTextStyles.semiBold14.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,

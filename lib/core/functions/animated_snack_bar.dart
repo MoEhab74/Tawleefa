@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:animated_snack_bar/animated_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:tadbirrah/core/routing/app_router.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 
@@ -85,7 +86,9 @@ class AppSnackBar {
     _undoDismissTimer = null;
     _activeUndoController = null;
 
-    final messenger = ScaffoldMessenger.of(context);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
     messenger.clearSnackBars();
     final controller = messenger.showSnackBar(
       SnackBar(
@@ -138,12 +141,21 @@ class AppSnackBar {
     required Color lightBg,
     required IconData icon,
   }) {
+    final rootCtx = AppRouter.rootNavigatorKey.currentContext;
+    final targetContext = (rootCtx != null && rootCtx.mounted)
+        ? rootCtx
+        : (context.mounted ? context : null);
+    if (targetContext == null) return;
+
+    // Capture theme upfront from the always-mounted root navigator context so
+    // the overlay builder never looks up an ancestor on a deactivated sheet/tab.
+    final isDark = Theme.of(targetContext).brightness == Brightness.dark;
+
     AnimatedSnackBar(
       duration: duration,
       mobileSnackBarPosition: MobileSnackBarPosition.top,
       desktopSnackBarPosition: DesktopSnackBarPosition.topRight,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      builder: (_) {
         return Container(
           padding: EdgeInsetsDirectional.symmetric(
             horizontal: 14.w,
@@ -194,6 +206,6 @@ class AppSnackBar {
           ),
         );
       },
-    ).show(context);
+    ).show(targetContext);
   }
 }

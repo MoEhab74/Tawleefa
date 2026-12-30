@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
@@ -31,7 +32,11 @@ class FamilyBasicsCard extends StatelessWidget {
   final ValueChanged<List<String>> onMemberNamesChanged;
   final ValueChanged<int> onBudgetChanged;
 
-  static const List<int> _budgetPresets = [100, 150, 200, 300];
+  List<int> get _budgetPresets =>
+      HouseholdPreferencesHelper.budgetPresetsForFamilySize(
+        familySize,
+        currentBudget: dailyBudget,
+      );
 
   Future<void> _showEditNameSheet(BuildContext context) async {
     final newName = await showModalBottomSheet<String>(
@@ -407,48 +412,45 @@ class FamilyBasicsCard extends StatelessWidget {
             ],
           ),
           const AppSizedBox(height: 10),
-          Row(
-            children: List.generate(_budgetPresets.length, (index) {
-              final preset = _budgetPresets[index];
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: _budgetPresets.map((preset) {
               final isSelected = preset == dailyBudget;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    end: index == _budgetPresets.length - 1 ? 0 : 6.w,
+              return InkWell(
+                onTap: () => onBudgetChanged(preset),
+                borderRadius: BorderRadius.circular(12.r),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 14.w,
+                    vertical: 7.h,
                   ),
-                  child: InkWell(
-                    onTap: () => onBudgetChanged(preset),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.primary
+                        : context.softSurface,
                     borderRadius: BorderRadius.circular(12.r),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: EdgeInsets.symmetric(vertical: 7.h),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.primary
-                            : context.softSurface,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: isSelected
-                            ? null
-                            : Border.all(
-                                color: context.cardBorder,
-                              ),
-                      ),
-                      child: Text(
-                        '$preset',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.semiBold12.copyWith(
-                          color: isSelected
-                              ? AppColors.onPrimary
-                              : context.textSecondary,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w600,
-                        ),
-                      ),
+                    border: isSelected
+                        ? null
+                        : Border.all(
+                            color: context.cardBorder,
+                          ),
+                  ),
+                  child: Text(
+                    '$preset',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.semiBold12.copyWith(
+                      color: isSelected
+                          ? AppColors.onPrimary
+                          : context.textSecondary,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w600,
                     ),
                   ),
                 ),
               );
-            }),
+            }).toList(),
           ),
         ],
       ),

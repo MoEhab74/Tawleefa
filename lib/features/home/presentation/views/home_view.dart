@@ -276,7 +276,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
   late final PageController _pageController;
   late final ValueNotifier<int> _currentIndexNotifier;
 
-  int get _defaultPage => widget.suggestions.length >= 3 ? 1 : 0;
+  int get _defaultPage => 0;
 
   @override
   void initState() {

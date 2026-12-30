@@ -5,6 +5,7 @@ import 'package:tadbirrah/core/functions/normalize_arabic.dart';
 import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
+import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
 
@@ -229,6 +230,58 @@ class KitchenCubit extends Cubit<KitchenState> {
             pantryItems: updatedList,
             selectedCategory: validCategory ? state.selectedCategory : 'الكل',
           ));
+        },
+      );
+    } finally {
+      _isLocalMutation = false;
+    }
+  }
+
+  /// Adds a curated batch of starter pantry staples in a single Drift + remote
+  /// batch using smart Egyptian default units and storage locations.
+  Future<int> addStarterStaples(List<IngredientModel> ingredients) async {
+    if (ingredients.isEmpty) return 0;
+    emit(state.copyWith(isSubmitting: true));
+
+    final inputs = ingredients.map((ing) {
+      final defaults = recommendedPantryDefaults(
+        defaultUnit: ing.defaultUnit,
+        category: ing.category,
+        nameAr: ing.nameAr,
+      );
+      return PantryBatchItemInput(
+        ingredientId: ing.id,
+        quantity: defaults.quantity,
+        unit: defaults.unit,
+        storageLocation:
+            HouseholdPreferencesHelper.defaultStorageLocationForCategory(
+          ing.category,
+        ),
+      );
+    }).toList();
+
+    _isLocalMutation = true;
+    try {
+      final result = await kitchenRepo.addPantryItemsBatch(inputs);
+      if (isClosed) return 0;
+
+      return await result.fold<Future<int>>(
+        (error) async {
+          emit(state.copyWith(
+            isSubmitting: false,
+            errorMessage: error.errorMessage,
+          ));
+          return 0;
+        },
+        (addedIds) async {
+          final updatedPantry = await kitchenRepo.getCachedPantryItems();
+          if (isClosed) return addedIds.length;
+          emit(state.copyWith(
+            status: KitchenStatus.success,
+            isSubmitting: false,
+            pantryItems: updatedPantry,
+          ));
+          return addedIds.length;
         },
       );
     } finally {
