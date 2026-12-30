@@ -14,7 +14,9 @@ import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
 import 'package:tadbirrah/features/auth/data/repos/auth_repo.dart';
 import 'package:tadbirrah/features/family/presentation/widgets/family_voting_section.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
+import 'package:tadbirrah/features/home/data/services/active_suggestions_store.dart';
 import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
@@ -27,25 +29,31 @@ class FamilyCubit extends Cubit<FamilyState> {
     required HomeRepo homeRepo,
     required KitchenRepo kitchenRepo,
     required RecipeRecommendationEngine recommendationEngine,
+    required ActiveSuggestionsStore activeSuggestionsStore,
     required AuthRepo authRepo,
   })  : _householdRepo = householdRepo,
         _homeRepo = homeRepo,
         _kitchenRepo = kitchenRepo,
         _recommendationEngine = recommendationEngine,
+        _activeSuggestionsStore = activeSuggestionsStore,
         _authRepo = authRepo,
         super(const FamilyState()) {
     _pantrySub = _kitchenRepo.onPantryChanged.listen((_) => _refreshPantry());
     _householdSub =
         _householdRepo.onHouseholdChanged.listen(_onHouseholdChanged);
+    _suggestionsSub =
+        _activeSuggestionsStore.stream.listen(_onHomeSuggestionsUpdated);
   }
 
   final HouseholdRepo _householdRepo;
   final HomeRepo _homeRepo;
   final KitchenRepo _kitchenRepo;
   final RecipeRecommendationEngine _recommendationEngine;
+  final ActiveSuggestionsStore _activeSuggestionsStore;
   final AuthRepo _authRepo;
   late final StreamSubscription<void> _pantrySub;
   late final StreamSubscription<HouseholdModel> _householdSub;
+  late final StreamSubscription<ActiveSuggestionsSnapshot> _suggestionsSub;
 
   HouseholdModel? _cachedHousehold;
   List<RecipeModel> _cachedRecipes = const [];
@@ -55,12 +63,38 @@ class FamilyCubit extends Cubit<FamilyState> {
   int _shuffleSeed = 0;
   int _totalEligibleCount = 0;
 
+  void _onHomeSuggestionsUpdated(ActiveSuggestionsSnapshot snapshot) {
+    if (isClosed || !snapshot.hasSuggestions) return;
+    _totalEligibleCount = snapshot.totalEligibleCount;
+
+    final currentIds = state.candidates.map((c) => c.id).toSet();
+    final nextIds =
+        snapshot.visibleSuggestions.map((item) => item.recipe.id).toSet();
+    final sameCandidates = currentIds.length == nextIds.length &&
+        currentIds.containsAll(nextIds);
+
+    final mapped = _mapRecommendedToCandidates(
+      snapshot.visibleSuggestions,
+      preserveVotes: sameCandidates,
+    );
+
+    emit(state.copyWith(
+      candidates: mapped,
+      canShuffleCandidates: snapshot.totalEligibleCount > 3,
+      clearWinnerResult: !sameCandidates,
+    ));
+  }
+
   Future<void> _refreshPantry() async {
     if (isClosed || _cachedRecipes.isEmpty) return;
     // Read straight from Drift (0ms) — KitchenRepo already updated it before notifying.
     final items = await _kitchenRepo.getCachedPantryItems();
     if (isClosed) return;
     _cachedPantry = items;
+    if (_activeSuggestionsStore.current.hasSuggestions) {
+      // HomeCubit will publish updated visible suggestions on the same pantry event.
+      return;
+    }
     final household = _cachedHousehold ?? const HouseholdModel(id: '');
     emit(state.copyWith(
       candidates: _buildCandidates(household, preserveVotes: true),
@@ -70,7 +104,10 @@ class FamilyCubit extends Cubit<FamilyState> {
   void _onHouseholdChanged(HouseholdModel updated) {
     if (isClosed) return;
     _cachedHousehold = updated;
-    if (_cachedRecipes.isEmpty) return;
+    if (_cachedRecipes.isEmpty ||
+        _activeSuggestionsStore.current.hasSuggestions) {
+      return;
+    }
     emit(state.copyWith(
       candidates: _buildCandidates(updated, preserveVotes: true),
     ));
@@ -152,6 +189,17 @@ class FamilyCubit extends Cubit<FamilyState> {
     HouseholdModel household, {
     bool preserveVotes = false,
   }) {
+    // Prefer Home's exact active 3 suggestions so Family Voting always matches
+    // what the user currently sees on Home (including meal type, mood, skips, and shuffle).
+    final liveSnapshot = _activeSuggestionsStore.current;
+    if (liveSnapshot.hasSuggestions) {
+      _totalEligibleCount = liveSnapshot.totalEligibleCount;
+      return _mapRecommendedToCandidates(
+        liveSnapshot.visibleSuggestions,
+        preserveVotes: preserveVotes,
+      );
+    }
+
     if (_cachedRecipes.isEmpty) return const [];
 
     final recommended = _recommendationEngine.recommend(
@@ -160,7 +208,7 @@ class FamilyCubit extends Cubit<FamilyState> {
       pantryItems: _cachedPantry,
       mealHistory: _cachedMealHistory,
       recentlyShownRecipeIds: _shownCandidateIds,
-      mealType: MealType.lunch,
+      mealType: MealType.defaultForTime(DateTime.now()),
       shuffleSeed: _shuffleSeed,
     );
 
@@ -168,8 +216,16 @@ class FamilyCubit extends Cubit<FamilyState> {
     if (recommended.isEmpty) return const [];
 
     final count = recommended.length < 3 ? recommended.length : 3;
-    final slice = recommended.take(count).toList();
+    return _mapRecommendedToCandidates(
+      recommended.take(count).toList(),
+      preserveVotes: preserveVotes,
+    );
+  }
 
+  List<FamilyVotingCandidateUi> _mapRecommendedToCandidates(
+    List<RecommendedRecipeModel> slice, {
+    required bool preserveVotes,
+  }) {
     final existingVotes = preserveVotes
         ? {for (final c in state.candidates) c.id: c.votes}
         : const <String, int>{};
@@ -257,8 +313,20 @@ class FamilyCubit extends Cubit<FamilyState> {
   }
 
   /// Generates a fresh, diverse batch of 3 meal candidates and starts a new vote.
+  /// Delegates to HomeCubit via [ActiveSuggestionsStore] when active so Home
+  /// and Family Voting stay 100% synchronized in both directions.
   void shuffleCandidates() {
-    if (_totalEligibleCount <= 3 || _cachedRecipes.isEmpty) return;
+    if (_totalEligibleCount <= 3) return;
+    if (_activeSuggestionsStore.requestShuffle()) {
+      emit(state.copyWith(
+        clearError: true,
+        clearFeedback: true,
+        clearWinnerResult: true,
+      ));
+      return;
+    }
+
+    if (_cachedRecipes.isEmpty) return;
     final currentIds = state.candidates.map((c) => c.id).toSet();
     final updatedShown = Set<String>.of(_shownCandidateIds)..addAll(currentIds);
     _shownCandidateIds = updatedShown.length >= _totalEligibleCount - 1
@@ -476,6 +544,7 @@ class FamilyCubit extends Cubit<FamilyState> {
     await result.fold(
       (error) async => emit(state.copyWith(errorMessage: error.errorMessage)),
       (_) async {
+        _activeSuggestionsStore.clear();
         await getIt<NotificationSchedulerService>().clearAll();
         if (isClosed) return;
         emit(state.copyWith(isLoggedOut: true, clearError: true));
@@ -489,6 +558,7 @@ class FamilyCubit extends Cubit<FamilyState> {
     await result.fold(
       (error) async => emit(state.copyWith(errorMessage: error.errorMessage)),
       (_) async {
+        _activeSuggestionsStore.clear();
         await getIt<NotificationSchedulerService>().clearAll();
         if (isClosed) return;
         emit(state.copyWith(isLoggedOut: true, clearError: true));
@@ -500,6 +570,7 @@ class FamilyCubit extends Cubit<FamilyState> {
   Future<void> close() {
     _pantrySub.cancel();
     _householdSub.cancel();
+    _suggestionsSub.cancel();
     return super.close();
   }
 }

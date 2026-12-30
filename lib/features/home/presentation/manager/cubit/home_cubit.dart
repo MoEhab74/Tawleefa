@@ -9,6 +9,7 @@ import 'package:tadbirrah/features/favorites/data/repos/favorites_repo.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
+import 'package:tadbirrah/features/home/data/services/active_suggestions_store.dart';
 import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
@@ -23,11 +24,13 @@ class HomeCubit extends Cubit<HomeState> {
   final FavoritesRepo favoritesRepo;
   final RecipeDetailsRepo recipeDetailsRepo;
   final RecipeRecommendationEngine recommendationEngine;
+  final ActiveSuggestionsStore activeSuggestionsStore;
   late final StreamSubscription<FavoriteChangeEvent> _favoritesSub;
   late final StreamSubscription<void> _pantrySub;
   late final StreamSubscription<HouseholdModel> _householdSub;
   late final StreamSubscription<String> _mealLoggedSub;
   late final StreamSubscription<List<RecipeModel>> _recipesCatalogSub;
+  late final StreamSubscription<void> _votingShuffleSub;
   final NotificationSchedulerService notificationScheduler;
   final LocalNotificationService localNotifications;
 
@@ -38,6 +41,7 @@ class HomeCubit extends Cubit<HomeState> {
     required this.favoritesRepo,
     required this.recipeDetailsRepo,
     required this.recommendationEngine,
+    required this.activeSuggestionsStore,
     required this.notificationScheduler,
     required this.localNotifications,
   }) : super(
@@ -52,6 +56,23 @@ class HomeCubit extends Cubit<HomeState> {
     _mealLoggedSub = recipeDetailsRepo.onMealLogged.listen(_onMealLogged);
     _recipesCatalogSub =
         homeRepo.onRecipesCatalogUpdated.listen(_onRecipesCatalogUpdated);
+    _votingShuffleSub = activeSuggestionsStore.onShuffleRequested.listen((_) {
+      if (!isClosed) shuffleSuggestions();
+    });
+  }
+
+  void _emitAndPublish(HomeState nextState) {
+    emit(nextState);
+    if (nextState.recommendedRecipes.isNotEmpty) {
+      activeSuggestionsStore.publish(
+        visibleSuggestions: nextState.visibleSuggestions,
+        totalEligibleCount: nextState.recommendedRecipes.length,
+        mealType: nextState.selectedMealType,
+        mood: nextState.selectedMood,
+      );
+    } else if (nextState.allRecipes.isNotEmpty) {
+      activeSuggestionsStore.clear();
+    }
   }
 
   void _onRecipesCatalogUpdated(List<RecipeModel> updatedRecipes) {
@@ -76,7 +97,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(state.copyWith(
+    _emitAndPublish(state.copyWith(
       allRecipes: updatedRecipes,
       recommendedRecipes: recommendations,
     ));
@@ -150,7 +171,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: updatedHousehold.dailyBudget,
     );
 
-    emit(state.copyWith(
+    _emitAndPublish(state.copyWith(
       household: updatedHousehold,
       activeBudget: updatedHousehold.dailyBudget,
       recommendedRecipes: recommendations,
@@ -197,7 +218,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(state.copyWith(
+    _emitAndPublish(state.copyWith(
       recentMealLogIds: updatedMealIds,
       mealHistory: updatedHistory,
       recommendedRecipes: recommendations,
@@ -244,7 +265,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         pantryItems: pantryItems,
         recommendedRecipes: recommendations,
@@ -320,7 +341,7 @@ class HomeCubit extends Cubit<HomeState> {
           shuffleSeed: 0,
         );
 
-        emit(
+        _emitAndPublish(
           state.copyWith(
             status: HomeStatus.success,
             household: household,
@@ -372,7 +393,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         selectedMealType: mealType,
         recommendedRecipes: recommendations,
@@ -406,7 +427,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         selectedMood: mood,
         recommendedRecipes: recommendations,
@@ -439,7 +460,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         skippedRecipeIds: updatedSkipped,
         recommendedRecipes: recommendations,
@@ -472,7 +493,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         skippedRecipeIds: updatedSkipped,
         recommendedRecipes: recommendations,
@@ -517,7 +538,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: state.activeBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         recommendedRecipes: refreshed,
         shownRecipeIds: effectiveShown,
@@ -586,7 +607,7 @@ class HomeCubit extends Cubit<HomeState> {
       budgetOverride: newBudget,
     );
 
-    emit(
+    _emitAndPublish(
       state.copyWith(
         household: updatedHousehold,
         activeBudget: newBudget,
@@ -630,6 +651,7 @@ class HomeCubit extends Cubit<HomeState> {
     _householdSub.cancel();
     _mealLoggedSub.cancel();
     _recipesCatalogSub.cancel();
+    _votingShuffleSub.cancel();
     return super.close();
   }
 }

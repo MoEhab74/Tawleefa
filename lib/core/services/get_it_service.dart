@@ -23,6 +23,7 @@ import 'package:tadbirrah/features/favorites/data/repos/favorites_repo_impl.dart
 import 'package:tadbirrah/features/favorites/presentation/manager/cubit/favorites_cubit.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo_impl.dart';
+import 'package:tadbirrah/features/home/data/services/active_suggestions_store.dart';
 import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/home/presentation/manager/cubit/home_cubit.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
@@ -192,6 +193,10 @@ Future<void> setupGetIt() async {
     () => const RecipeRecommendationEngine(),
   );
 
+  getIt.registerLazySingleton<ActiveSuggestionsStore>(
+    () => ActiveSuggestionsStore(),
+  );
+
   getIt.registerFactory<HomeCubit>(
     () => HomeCubit(
       homeRepo: getIt<HomeRepo>(),
@@ -200,6 +205,7 @@ Future<void> setupGetIt() async {
       favoritesRepo: getIt<FavoritesRepo>(),
       recipeDetailsRepo: getIt<RecipeDetailsRepo>(),
       recommendationEngine: getIt<RecipeRecommendationEngine>(),
+      activeSuggestionsStore: getIt<ActiveSuggestionsStore>(),
       notificationScheduler: getIt<NotificationSchedulerService>(),
       localNotifications: getIt<LocalNotificationService>(),
     ),
@@ -212,6 +218,7 @@ Future<void> setupGetIt() async {
       homeRepo: getIt<HomeRepo>(),
       kitchenRepo: getIt<KitchenRepo>(),
       recommendationEngine: getIt<RecipeRecommendationEngine>(),
+      activeSuggestionsStore: getIt<ActiveSuggestionsStore>(),
       authRepo: getIt<AuthRepo>(),
     ),
   );
