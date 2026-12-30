@@ -8,6 +8,7 @@ import 'package:tadbirrah/features/home/data/services/recommendation/hybrid_reci
 import 'package:tadbirrah/features/home/data/services/recommendation/pantry_evaluator.dart';
 import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_explainer.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/side_dish_pairing_scorer.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 
 export 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
@@ -25,16 +26,19 @@ class RecipeRecommendationEngine {
   final HybridRecipeScorer _scorer;
   final DiversityReranker _reranker;
   final RecommendationExplainer _explainer;
+  final SideDishPairingScorer _sidePairingScorer;
 
   const RecipeRecommendationEngine({
     PantryEvaluator pantryEvaluator = const PantryEvaluator(),
     HybridRecipeScorer scorer = const HybridRecipeScorer(),
     DiversityReranker reranker = const DiversityReranker(),
     RecommendationExplainer explainer = const RecommendationExplainer(),
+    SideDishPairingScorer sidePairingScorer = const SideDishPairingScorer(),
   })  : _pantryEvaluator = pantryEvaluator,
         _scorer = scorer,
         _reranker = reranker,
-        _explainer = explainer;
+        _explainer = explainer,
+        _sidePairingScorer = sidePairingScorer;
 
   /// Evaluates a list of recipes against the household's pantry & family size
   /// without filtering out disliked or over-budget recipes (ideal for Favorites).
@@ -200,7 +204,9 @@ class RecipeRecommendationEngine {
   }
 
   /// Suggests up to [maxResults] side dishes / salads / soups (`MealType.side`)
-  /// that pair well with [mainRecipe], ranked by pantry readiness and low cost.
+  /// tailored to [mainRecipe] using Egyptian culinary pairing rules, clash
+  /// avoidance, strict side-role diversity (never two soups together), and
+  /// personalized pantry readiness / cost.
   List<RecommendedRecipeModel> recommendSidePairings({
     required RecipeModel mainRecipe,
     required List<RecipeModel> allRecipes,
@@ -210,6 +216,8 @@ class RecipeRecommendationEngine {
     int maxResults = 3,
     DateTime? now,
   }) {
+    if (!mainRecipe.isMainLunch || mainRecipe.isSideDish) return const [];
+
     final sidePool = allRecipes
         .where(
           (r) =>
@@ -219,17 +227,22 @@ class RecipeRecommendationEngine {
         .toList();
     if (sidePool.isEmpty) return const [];
 
-    final ranked = recommend(
+    final evaluated = recommend(
       allRecipes: sidePool,
       household: household,
       pantryItems: pantryItems,
       favoriteRecipeIds: favoriteRecipeIds,
       mealType: MealType.side,
       mood: RecommendationMood.superEconomical,
-      enableDiversity: true,
+      enableDiversity: false,
       now: now,
     );
-    return ranked.take(maxResults).toList();
+
+    return _sidePairingScorer.rankAndDiversify(
+      mainRecipe: mainRecipe,
+      evaluatedSides: evaluated,
+      maxResults: maxResults,
+    );
   }
 
   /// Finds the best recipe that uses a specific expiring [ingredientId]

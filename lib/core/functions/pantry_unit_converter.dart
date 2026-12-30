@@ -236,27 +236,49 @@ String formatQuantityWithUnit(
   return '$qtyStr ${normalized.unit}';
 }
 
-const Set<String> _smallWeightPantryItems = {
+const Set<String> _smallWeightKeywords = {
   'ثوم',
   'بسطرمة',
-  'زيتون مخلي',
-  'قشطة بلدي',
-  'عسل أبيض',
+  'لانشون',
+  'سلامي',
+  'ببروني',
+  'زيتون',
+  'قشطة',
+  'عسل',
   'طحينة',
-  'جبنة موزاريلا',
-  'جبنة رومي',
-  'جبنة شيدر',
-  'زبدة طبيعي',
+  'جبنة',
+  'زبدة',
+  'سمسم',
+  'مكسرات',
+  'هالبينو',
+  'مخلل',
+  'طماطم شيري',
 };
 
-const Set<String> _smallLiquidPantryItems = {
+const Set<String> _smallLiquidKeywords = {
   'دبس رمان',
   'صويا صوص',
+  'خل بلسميك',
 };
+
+const Set<String> _multiPieceKeywords = {
+  'بيض',
+  'عيش',
+  'مرقة',
+  'خرشوف',
+};
+
+bool _matchesAnyKeyword(String? nameAr, Set<String> keywords) {
+  if (nameAr == null || nameAr.isEmpty) return false;
+  for (final kw in keywords) {
+    if (nameAr.contains(kw)) return true;
+  }
+  return false;
+}
 
 /// Picks a practical default pantry unit and starting quantity when adding
 /// an ingredient to the user's kitchen (e.g. spices default to `100 جم`
-/// instead of `1 كيلو`).
+/// instead of `1 كيلو`, whole veggies like broccoli/cabbage default to `1 قطعة`).
 ({String unit, double quantity}) recommendedPantryDefaults({
   required String defaultUnit,
   required String category,
@@ -268,20 +290,26 @@ const Set<String> _smallLiquidPantryItems = {
     return (unit: 'جم', quantity: nameAr == 'ملح' ? 500 : 100);
   }
 
-  if (canonical == 'kg' &&
-      nameAr != null &&
-      _smallWeightPantryItems.contains(nameAr)) {
-    return (unit: 'جم', quantity: 250);
+  if (canonical == 'kg' && _matchesAnyKeyword(nameAr, _smallWeightKeywords)) {
+    final isVerySmall = nameAr != null &&
+        (nameAr.contains('بارميزان') || nameAr.contains('سمسم'));
+    return (unit: 'جم', quantity: isVerySmall ? 100 : 250);
   }
 
-  if (canonical == 'l' &&
-      nameAr != null &&
-      _smallLiquidPantryItems.contains(nameAr)) {
+  if (canonical == 'l' && _matchesAnyKeyword(nameAr, _smallLiquidKeywords)) {
     return (unit: 'مل', quantity: 250);
   }
 
   final resolvedUnit = defaultUnit.isNotEmpty ? defaultUnit : 'كيلو';
-  if (resolvedUnit == 'قطعة') return (unit: resolvedUnit, quantity: 6);
+  if (resolvedUnit == 'قطعة') {
+    if (_matchesAnyKeyword(nameAr, _multiPieceKeywords)) {
+      return (unit: resolvedUnit, quantity: 6);
+    }
+    if (nameAr != null && nameAr.contains('حمام')) {
+      return (unit: resolvedUnit, quantity: 2);
+    }
+    return (unit: resolvedUnit, quantity: 1);
+  }
   if (canonical == 'g' || canonical == 'ml') {
     return (unit: resolvedUnit, quantity: 250);
   }

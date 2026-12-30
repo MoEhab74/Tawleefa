@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animated_snack_bar/animated_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -67,6 +69,10 @@ class AppSnackBar {
     );
   }
 
+  static Timer? _undoDismissTimer;
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>?
+      _activeUndoController;
+
   /// Bottom floating SnackBar with an Undo action that always auto-dismisses.
   static void showUndo(
     BuildContext context, {
@@ -75,8 +81,12 @@ class AppSnackBar {
     String actionLabel = 'تراجع',
     Duration duration = const Duration(seconds: 4),
   }) {
+    _undoDismissTimer?.cancel();
+    _undoDismissTimer = null;
+    _activeUndoController = null;
+
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    messenger.clearSnackBars();
     final controller = messenger.showSnackBar(
       SnackBar(
         duration: duration,
@@ -99,7 +109,25 @@ class AppSnackBar {
         ),
       ),
     );
-    Future.delayed(duration, controller.close);
+    _activeUndoController = controller;
+
+    controller.closed.whenComplete(() {
+      if (_activeUndoController == controller) {
+        _undoDismissTimer?.cancel();
+        _undoDismissTimer = null;
+        _activeUndoController = null;
+      }
+    });
+
+    _undoDismissTimer = Timer(duration, () {
+      if (_activeUndoController == controller) {
+        _activeUndoController = null;
+        _undoDismissTimer = null;
+        if (messenger.mounted) {
+          messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.timeout);
+        }
+      }
+    });
   }
 
   static void _show(

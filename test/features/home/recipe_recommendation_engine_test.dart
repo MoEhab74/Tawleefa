@@ -450,6 +450,30 @@ void main() {
       );
       expect(garlicDefaults.unit, 'جم');
       expect(garlicDefaults.quantity, 250);
+
+      final parmesanDefaults = recommendedPantryDefaults(
+        defaultUnit: 'كيلو',
+        category: 'ألبان وبيض',
+        nameAr: 'جبنة بارميزان',
+      );
+      expect(parmesanDefaults.unit, 'جم');
+      expect(parmesanDefaults.quantity, 100);
+
+      final broccoliDefaults = recommendedPantryDefaults(
+        defaultUnit: 'قطعة',
+        category: 'خضار',
+        nameAr: 'بروكلي',
+      );
+      expect(broccoliDefaults.unit, 'قطعة');
+      expect(broccoliDefaults.quantity, 1);
+
+      final balsamicDefaults = recommendedPantryDefaults(
+        defaultUnit: 'لتر',
+        category: 'زيوت وصلصات',
+        nameAr: 'خل بلسميك',
+      );
+      expect(balsamicDefaults.unit, 'مل');
+      expect(balsamicDefaults.quantity, 250);
     });
 
     test('filters recommendations by mealType and picks default by time of day',
@@ -522,6 +546,306 @@ void main() {
       );
       expect(sides.map((r) => r.recipe.id), ['r_side']);
       expect(sides.first.missingCostEgp, 0);
+
+      // Breakfast/light-dinner-only and side dishes must NEVER get side pairings
+      final breakfastSides = engine.recommendSidePairings(
+        mainRecipe: breakfastDish,
+        allRecipes: all,
+        household: baseHousehold,
+        pantryItems: [pantry(beet)],
+        now: fixedNow,
+      );
+      expect(breakfastSides, isEmpty);
+
+      final sideOfSide = engine.recommendSidePairings(
+        mainRecipe: sideDish,
+        allRecipes: all,
+        household: baseHousehold,
+        pantryItems: [pantry(beet)],
+        now: fixedNow,
+      );
+      expect(sideOfSide, isEmpty);
+    });
+
+    test('side pairings avoid duplicate soups and adapt to seafood vs grills',
+        () {
+      const fish = IngredientModel(
+        id: 'fish',
+        nameAr: 'سمك بلطي',
+        category: 'أسماك',
+        defaultUnit: 'كيلو',
+        avgPricePerUnit: 95,
+      );
+      const meat = IngredientModel(
+        id: 'meat',
+        nameAr: 'لحمة مفرومة',
+        category: 'لحوم',
+        defaultUnit: 'كيلو',
+        avgPricePerUnit: 380,
+      );
+      final orzo = ing('orzo', 'لسان عصفور', price: 30);
+      final lentil = ing('lentil', 'عدس أصفر', price: 40);
+      final beet = ing('beet', 'بنجر', price: 25);
+      final eggplant = ing('eggplant', 'باذنجان رومي', price: 20);
+
+      final friedFish = makeRecipe(
+        id: 'main_fish',
+        name: 'سمك بلطي مقلي مقرمش',
+        category: 'شعبي',
+        ingredients: [reqIng('main_fish', fish)],
+      );
+      final roastChicken = makeRecipe(
+        id: 'main_chicken',
+        name: 'فراخ مشوية في الفرن',
+        category: 'فراخ',
+        ingredients: [reqIng('main_chicken', ing('chk', 'فراخ كاملة', price: 105))],
+      );
+
+      final orzoSoup = makeRecipe(
+        id: 'side_orzo',
+        name: 'شوربة لسان عصفور بالخضار',
+        category: 'اقتصادي',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('side_orzo', orzo)],
+      );
+      final lentilSoup = makeRecipe(
+        id: 'side_lentil',
+        name: 'شوربة عدس أصفر بالشعرية',
+        category: 'اقتصادي',
+        mealTypes: const ['side', 'lunch', 'dinner'],
+        ingredients: [reqIng('side_lentil', lentil)],
+      );
+      final beetSalad = makeRecipe(
+        id: 'side_beet',
+        name: 'سلطة بنجر وجرجير وجبنة فيتا',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('side_beet', beet)],
+      );
+      final babaGhanoush = makeRecipe(
+        id: 'side_baba',
+        name: 'بابا غنوج مشوي بالطحينة',
+        category: 'شعبي',
+        mealTypes: const ['side', 'breakfast', 'dinner'],
+        ingredients: [reqIng('side_baba', eggplant)],
+      );
+      final meatGoulash = makeRecipe(
+        id: 'side_goulash',
+        name: 'صينية جلاش باللحمة المفرومة',
+        category: 'طواجن',
+        mealTypes: const ['side', 'lunch'],
+        ingredients: [reqIng('side_goulash', meat)],
+      );
+
+      final pool = [
+        friedFish,
+        roastChicken,
+        orzoSoup,
+        lentilSoup,
+        beetSalad,
+        babaGhanoush,
+        meatGoulash,
+      ];
+
+      // 1. Seafood must NEVER get meat goulash or lentil soup; prefers baba ghanoush & beet salad
+      final fishSides = engine.recommendSidePairings(
+        mainRecipe: friedFish,
+        allRecipes: pool,
+        household: baseHousehold,
+        pantryItems: const [],
+        now: fixedNow,
+      );
+      final fishSideIds = fishSides.map((s) => s.recipe.id).toList();
+      expect(fishSideIds, isNot(contains('side_goulash')));
+      expect(fishSideIds, isNot(contains('side_lentil')));
+      expect(fishSideIds.take(2), containsAll(['side_baba', 'side_beet']));
+
+      // 2. Roast chicken must NOT receive two soups side-by-side
+      final chickenSides = engine.recommendSidePairings(
+        mainRecipe: roastChicken,
+        allRecipes: pool,
+        household: baseHousehold,
+        pantryItems: [pantry(orzo), pantry(lentil)],
+        now: fixedNow,
+      );
+      final soupCount =
+          chickenSides.where((s) => s.recipe.nameAr.contains('شوربة')).length;
+      expect(soupCount, lessThanOrEqualTo(1));
+    });
+
+    test('curated Batch 04 side pairings match kabsa, shawarma, pasta & stews',
+        () {
+      final tomato = ing('tom', 'طماطم', price: 15);
+      final yogurt = ing('yog', 'زبادي', price: 10);
+      final garlic = ing('gar', 'ثوم', price: 60);
+      final potato = ing('pot', 'بطاطس', price: 20);
+      final eggplant = ing('egg', 'باذنجان عروس محشي', price: 20);
+      final mushroom = ing('mush', 'مشروم طازج', price: 45);
+      final bread = ing('brd', 'عيش فينو', price: 3);
+      final cabbage = ing('cab', 'كرنب سلطة (أحمر أو أبيض)', price: 25);
+
+      final kabsa = makeRecipe(
+        id: 'm_kabsa',
+        name: 'كبسة لحمة بالرز البسمتي والمكسرات',
+        category: 'لحوم',
+        ingredients: [reqIng('m_kabsa', tomato)],
+      );
+      final shawarma = makeRecipe(
+        id: 'm_shawarma',
+        name: 'شاورما فراخ بيتي في العيش الشامي',
+        category: 'سريع',
+        ingredients: [reqIng('m_shawarma', garlic)],
+      );
+      final pasta = makeRecipe(
+        id: 'm_pasta',
+        name: 'مكرونة بالوايت صوص والفراخ (نجرسكو سريعة)',
+        category: 'سريع',
+        ingredients: [reqIng('m_pasta', tomato)],
+      );
+      final potatoTray = makeRecipe(
+        id: 'm_pot',
+        name: 'صينية بطاطس بالثوم والكزبرة والكمون (بدون لحمة)',
+        category: 'اقتصادي',
+        ingredients: [reqIng('m_pot', potato)],
+      );
+
+      final dakos = makeRecipe(
+        id: 's_dakos',
+        name: 'سلطة دقوس حارة بالطماطم والتوم والكزبرة',
+        category: 'سريع',
+        mealTypes: const ['side'],
+        ingredients: [reqIng('s_dakos', tomato)],
+      );
+      final yogurtSalad = makeRecipe(
+        id: 's_yogurt',
+        name: 'سلطة زبادي بالخيار والنعناع والثوم',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('s_yogurt', yogurt)],
+      );
+      final toumia = makeRecipe(
+        id: 's_toumia',
+        name: 'ثومية سوري كريمي بالنشا والثوم',
+        category: 'سريع',
+        mealTypes: const ['side'],
+        ingredients: [reqIng('s_toumia', garlic)],
+      );
+      final coleslaw = makeRecipe(
+        id: 's_coleslaw',
+        name: 'سلطة كول سلو كريمي بالكرنب والجزر',
+        category: 'سريع',
+        mealTypes: const ['side'],
+        ingredients: [reqIng('s_coleslaw', cabbage)],
+      );
+      final wedges = makeRecipe(
+        id: 's_wedges',
+        name: 'بطاطس ويدجز مشوية في الفرن بالزعتر والبابريكا',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('s_wedges', potato)],
+      );
+      final garlicBread = makeRecipe(
+        id: 's_gbread',
+        name: 'عيش بالتوم والزبدة والموزاريلا (جارليك بريد)',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('s_gbread', bread)],
+      );
+      final mushroomSoup = makeRecipe(
+        id: 's_mush',
+        name: 'شوربة مشروم بالكريمة والتوم والزعتر',
+        category: 'سريع',
+        mealTypes: const ['side', 'dinner'],
+        ingredients: [reqIng('s_mush', mushroom)],
+      );
+      final pickledEggplant = makeRecipe(
+        id: 's_pickled',
+        name: 'باذنجان عروس مخلل بالدقة والتوم والخل',
+        category: 'شعبي',
+        mealTypes: const ['side'],
+        ingredients: [reqIng('s_pickled', eggplant)],
+      );
+      final baladiSalad = makeRecipe(
+        id: 's_baladi',
+        name: 'سلطة خضراء بلدي مصرية',
+        category: 'سريع',
+        mealTypes: const ['side'],
+        ingredients: [reqIng('s_baladi', tomato)],
+      );
+
+      final pool = [
+        kabsa,
+        shawarma,
+        pasta,
+        potatoTray,
+        dakos,
+        yogurtSalad,
+        toumia,
+        coleslaw,
+        wedges,
+        garlicBread,
+        mushroomSoup,
+        pickledEggplant,
+        baladiSalad,
+      ];
+
+      // 1. Kabsa gets Dakos + Yogurt Cucumber Salad (and never Garlic Bread or Mushroom Soup)
+      final kabsaSides = engine
+          .recommendSidePairings(
+            mainRecipe: kabsa,
+            allRecipes: pool,
+            household: baseHousehold,
+            pantryItems: const [],
+            now: fixedNow,
+          )
+          .map((e) => e.recipe.id)
+          .toList();
+      expect(kabsaSides.take(2), containsAll(['s_dakos', 's_yogurt']));
+      expect(kabsaSides, isNot(contains('s_gbread')));
+      expect(kabsaSides, isNot(contains('s_mush')));
+
+      // 2. Shawarma gets Toumia + Potato Wedges
+      final shawarmaSides = engine
+          .recommendSidePairings(
+            mainRecipe: shawarma,
+            allRecipes: pool,
+            household: baseHousehold,
+            pantryItems: const [],
+            now: fixedNow,
+          )
+          .map((e) => e.recipe.id)
+          .toList();
+      expect(shawarmaSides, containsAll(['s_toumia', 's_wedges']));
+
+      // 3. Pasta gets Garlic Bread + Mushroom Soup, never Pickled Eggplant or Dakos
+      final pastaSides = engine
+          .recommendSidePairings(
+            mainRecipe: pasta,
+            allRecipes: pool,
+            household: baseHousehold,
+            pantryItems: const [],
+            now: fixedNow,
+          )
+          .map((e) => e.recipe.id)
+          .toList();
+      expect(pastaSides, containsAll(['s_gbread', 's_mush']));
+      expect(pastaSides, isNot(contains('s_pickled')));
+      expect(pastaSides, isNot(contains('s_dakos')));
+
+      // 4. Potato tray gets Pickled Eggplant + Baladi Salad, never Potato Wedges or Toumia
+      final stewSides = engine
+          .recommendSidePairings(
+            mainRecipe: potatoTray,
+            allRecipes: pool,
+            household: baseHousehold,
+            pantryItems: const [],
+            now: fixedNow,
+          )
+          .map((e) => e.recipe.id)
+          .toList();
+      expect(stewSides, containsAll(['s_pickled', 's_baladi']));
+      expect(stewSides, isNot(contains('s_wedges')));
+      expect(stewSides, isNot(contains('s_toumia')));
     });
   });
 }

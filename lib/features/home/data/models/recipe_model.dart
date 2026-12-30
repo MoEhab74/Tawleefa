@@ -35,6 +35,8 @@ class RecipeModel {
 
   bool get isSideDish => mealTypes.contains('side');
 
+  bool get isMainLunch => mealTypes.contains('lunch');
+
   factory RecipeModel.fromJson(Map<String, dynamic> json) {
     final rawSteps = json['steps'] as List<dynamic>? ?? const [];
     final rawIngredients =

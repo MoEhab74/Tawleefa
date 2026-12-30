@@ -12,12 +12,14 @@ import 'package:tadbirrah/features/recipe_details/presentation/views/recipe_deta
 class RecipeOpenContainer extends StatelessWidget {
   final RecipeModel recipe;
   final bool? initialIsFavorite;
+  final bool showSidePairings;
   final Widget Function(VoidCallback openContainer) closedBuilder;
 
   const RecipeOpenContainer({
     super.key,
     required this.recipe,
     this.initialIsFavorite,
+    this.showSidePairings = true,
     required this.closedBuilder,
   });
 
@@ -42,7 +44,11 @@ class RecipeOpenContainer extends StatelessWidget {
       ),
       openBuilder: (context, _) => BlocProvider(
         create: (_) => getIt<RecipeDetailsCubit>()
-          ..loadRecipe(recipe, initialIsFavorite: initialIsFavorite),
+          ..loadRecipe(
+            recipe,
+            initialIsFavorite: initialIsFavorite,
+            showSidePairings: showSidePairings,
+          ),
         child: const RecipeDetailsView(),
       ),
     );

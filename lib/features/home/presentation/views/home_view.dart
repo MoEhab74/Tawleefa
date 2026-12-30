@@ -195,6 +195,8 @@ class HomeView extends StatelessWidget {
                         _RecipesCarousel(
                           suggestions: suggestions,
                           favoriteIds: state.favoriteRecipeIds,
+                          showSidePairings:
+                              state.selectedMealType == MealType.lunch,
                           onFavoriteTap: cubit.toggleFavorite,
                           onSkipTap: (recipe) {
                             cubit.skipRecipe(recipe.id);
@@ -255,12 +257,14 @@ class _RecipesCarousel extends StatefulWidget {
   const _RecipesCarousel({
     required this.suggestions,
     required this.favoriteIds,
+    required this.showSidePairings,
     required this.onFavoriteTap,
     required this.onSkipTap,
   });
 
   final List<RecommendedRecipeModel> suggestions;
   final Set<String> favoriteIds;
+  final bool showSidePairings;
   final ValueChanged<String> onFavoriteTap;
   final ValueChanged<RecipeModel> onSkipTap;
 
@@ -337,6 +341,7 @@ class _RecipesCarouselState extends State<_RecipesCarousel> {
                   child: RecipeOpenContainer(
                     recipe: recipe,
                     initialIsFavorite: isFav,
+                    showSidePairings: widget.showSidePairings,
                     closedBuilder: (openContainer) => RecipeSuggestionCard(
                       title: recipe.nameAr,
                       matchPercent: item.matchPercent,

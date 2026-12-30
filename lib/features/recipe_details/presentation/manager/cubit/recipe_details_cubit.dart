@@ -36,13 +36,18 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
   }) : super(const RecipeDetailsState());
 
   bool _userToggledFavoriteDuringLoad = false;
+  bool _allowSidePairings = true;
 
   Future<void> loadRecipe(
     RecipeModel recipe, {
     bool preserveServings = false,
     bool? initialIsFavorite,
+    bool? showSidePairings,
   }) async {
     _userToggledFavoriteDuringLoad = false;
+    if (showSidePairings != null) {
+      _allowSidePairings = showSidePairings;
+    }
 
     // Phase 0 (0ms synchronous hydration): populate favorite status, servings,
     // and pantry immediately from in-memory repo caches so the very first frame
@@ -97,9 +102,10 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     final notesFuture = recipeDetailsRepo.getCookingNotes(recipe.id);
     final cookedTodayFuture = recipeDetailsRepo.isCookedToday(recipe.id);
     final shoppingFuture = shoppingRepo.getItems();
-    final catalogFuture = recipe.isSideDish
-        ? null
-        : homeRepo.getAllRecipesWithIngredients();
+    final shouldLoadSides =
+        _allowSidePairings && recipe.isMainLunch && !recipe.isSideDish;
+    final catalogFuture =
+        shouldLoadSides ? homeRepo.getAllRecipesWithIngredients() : null;
 
     final householdRes = await householdFuture;
     final pantryItems = await pantryFuture;
@@ -142,7 +148,7 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
     );
 
     List<RecommendedRecipeModel> suggestedSides = const [];
-    if (!recipe.isSideDish && catalogRes != null) {
+    if (shouldLoadSides && catalogRes != null) {
       catalogRes.fold(
         (_) {},
         (allRecipes) {
