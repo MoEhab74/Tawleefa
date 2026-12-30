@@ -46,6 +46,13 @@ class HomeState {
 
   String get familyName => household?.name ?? 'بيتنا';
 
+  /// Total cooked meals logged in the past 7 days for the Home quick-action badge.
+  int get weeklyMealsCount {
+    if (mealHistory.isEmpty) return recentMealLogIds.length;
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return mealHistory.where((e) => !e.cookedAt.isBefore(cutoff)).length;
+  }
+
   /// Current batch of up to 3 suggestions shown in the carousel
   List<RecommendedRecipeModel> get visibleSuggestions {
     if (recommendedRecipes.isEmpty) return const [];

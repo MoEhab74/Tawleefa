@@ -120,6 +120,13 @@ abstract class LocaleKeys {
   static const homeEgyptianRecipesCount = 'home.egyptian_recipes_count';
   static const homeFamilyVoting = 'home.family_voting';
   static const homeFamilyVotingSubtitle = 'home.family_voting_subtitle';
+  static const homeVotingReadySubtitle = 'home.voting_ready_subtitle';
+  static const homeVotingCardCta = 'home.voting_card_cta';
+  static const homeHistoryCardSubtitle = 'home.history_card_subtitle';
+  static const homeHistoryCardCta = 'home.history_card_cta';
+  static const homeHistoryWeeklyBadge = 'home.history_weekly_badge';
+  static const homeHistoryWeeklyOne = 'home.history_weekly_one';
+  static const homeHistoryWeeklyEmpty = 'home.history_weekly_empty';
   static const homeMatchFromKitchen = 'home.match_from_kitchen';
   static const homeMinutesShort = 'home.minutes_short';
   static const homeAvailableIngredientsRatio = 'home.available_ingredients_ratio';
