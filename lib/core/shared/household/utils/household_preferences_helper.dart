@@ -1,3 +1,4 @@
+import 'package:tadbirrah/core/functions/normalize_arabic.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 
@@ -111,19 +112,38 @@ class HouseholdPreferencesHelper {
 
   static const List<String> _hareshKeywords = [
     'كبدة',
-    'قوانص',
     'مخ بلدي',
     'عكاوي',
     'سجق',
     'ممبار',
     'كوارع',
+    'كرشة',
+    'فشة',
+    'كلاوي',
+    'طحال',
   ];
 
   static const List<String> _spicyKeywords = [
     'فلفل حامي',
+    'فلفل حار',
     'شطة',
     'هالبينو',
   ];
+
+  /// Matches [keyword] on Arabic word boundaries (allowing an optional leading
+  /// "ال" definite article) after Arabic normalization, preventing substring
+  /// collisions like "شطة" matching inside "قشطة بلدي".
+  static bool _matchesKeyword(String rawName, String keyword) {
+    final normalizedName = normalizeArabic(rawName);
+    final normalizedKeyword = normalizeArabic(keyword);
+    if (normalizedName.isEmpty || normalizedKeyword.isEmpty) return false;
+
+    final escaped = RegExp.escape(normalizedKeyword);
+    final pattern = RegExp(
+      '(?:^|[\\s()\\-/,،])(?:ال)?$escaped(?=\$|[\\s()\\-/,،])',
+    );
+    return pattern.hasMatch(normalizedName);
+  }
 
   /// Three real Egyptian dietary exclusion shortcuts (no dangerous "exclude all
   /// vegetables/staples" toggles that could empty the catalog).
@@ -140,10 +160,15 @@ class HouseholdPreferencesHelper {
       if (ing.category == 'أسماك') {
         seafoodIds.add(ing.id);
       }
-      if (_hareshKeywords.any((kw) => ing.nameAr.contains(kw))) {
+      // Egyptian "أكل حرش" covers red-meat offal & street meats (category == 'لحوم'),
+      // keeping poultry items like "كبدة فراخ" and "قوانص فراخ" strictly in poultry.
+      if (ing.category == 'لحوم' &&
+          !_matchesKeyword(ing.nameAr, 'فراخ') &&
+          !_matchesKeyword(ing.nameAr, 'دجاج') &&
+          _hareshKeywords.any((kw) => _matchesKeyword(ing.nameAr, kw))) {
         hareshIds.add(ing.id);
       }
-      if (_spicyKeywords.any((kw) => ing.nameAr.contains(kw))) {
+      if (_spicyKeywords.any((kw) => _matchesKeyword(ing.nameAr, kw))) {
         spicyIds.add(ing.id);
       }
     }

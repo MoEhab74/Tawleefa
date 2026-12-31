@@ -29,9 +29,17 @@ void main() {
     ing('tilapia', 'سمك بلطي', 'أسماك'),
     ing('shrimp', 'جمبري وسط', 'أسماك'),
     ing('liver', 'كبدة بلدي شرائح', 'لحوم'),
+    ing('sausage', 'سجق بلدي', 'لحوم'),
+    ing('oxtail', 'عكاوي بلدي', 'لحوم'),
     ing('brain', 'مخ بلدي', 'لحوم'),
+    ing('mombar', 'ممبار بلدي', 'لحوم'),
+    ing('kaware3', 'كوارع بلدي', 'لحوم'),
+    ing('chicken_liver', 'كبدة فراخ', 'دواجن'),
     ing('gizzards', 'قوانص فراخ', 'دواجن'),
+    ing('qishta', 'قشطة بلدي', 'ألبان وبيض'),
+    ing('linseed_oil', 'زيت حار', 'زيوت وصلصات'),
     ing('chili', 'فلفل حامي', 'خضار'),
+    ing('jalapeno', 'فلفل هالبينو', 'خضار'),
     ing('shatta', 'شطة', 'توابل'),
   ];
 
@@ -75,12 +83,56 @@ void main() {
       final groups = HouseholdPreferencesHelper.dislikedGroupsFor(sampleCatalog);
       final byId = {for (final g in groups) g.id: g};
 
-      expect(byId['seafood']?.ingredientIds, containsAll(['tilapia', 'shrimp']));
       expect(
-        byId['haresh']?.ingredientIds,
-        containsAll(['liver', 'brain', 'gizzards']),
+        byId['seafood']?.ingredientIds,
+        unorderedEquals(['tilapia', 'shrimp']),
       );
-      expect(byId['spicy']?.ingredientIds, containsAll(['chili', 'shatta']));
+      // Haresh includes red-meat offal/street meats only — never poultry liver/gizzards.
+      final hareshIds = byId['haresh']!.ingredientIds;
+      expect(
+        hareshIds,
+        unorderedEquals([
+          'liver',
+          'sausage',
+          'oxtail',
+          'brain',
+          'mombar',
+          'kaware3',
+        ]),
+      );
+      expect(hareshIds, isNot(contains('chicken_liver')));
+      expect(hareshIds, isNot(contains('gizzards')));
+
+      // Spicy matches standalone chili/shatta/jalapeno — never "قشطة بلدي" or "زيت حار".
+      final spicyIds = byId['spicy']!.ingredientIds;
+      expect(
+        spicyIds,
+        unorderedEquals(['chili', 'jalapeno', 'shatta']),
+      );
+      expect(spicyIds, isNot(contains('qishta')));
+      expect(spicyIds, isNot(contains('linseed_oil')));
+      expect(spicyIds, isNot(contains('pepper')));
+    });
+
+    test('spicy matching respects Arabic word boundaries (never matches قشطة)',
+        () {
+      final edgeCatalog = [
+        ing('q1', 'قشطة بلدي', 'ألبان وبيض'),
+        ing('q2', 'القشطة البلدي', 'ألبان وبيض'),
+        ing('s1', 'شطة', 'توابل'),
+        ing('s2', 'شطة حمراء', 'توابل'),
+        ing('s3', 'الشطة', 'توابل'),
+        ing('c1', 'فلفل حامي', 'خضار'),
+        ing('c2', 'فلفل حار', 'خضار'),
+        ing('o1', 'زيت حار', 'زيوت وصلصات'),
+      ];
+      final groups = HouseholdPreferencesHelper.dislikedGroupsFor(edgeCatalog);
+      final spicy = groups.firstWhere((g) => g.id == 'spicy');
+
+      expect(spicy.ingredientIds, unorderedEquals(['s1', 's2', 's3', 'c1', 'c2']));
+      expect(spicy.ingredientIds, isNot(contains('q1')));
+      expect(spicy.ingredientIds, isNot(contains('q2')));
+      expect(spicy.ingredientIds, isNot(contains('o1')));
     });
 
     test('picks starter staples and prechecks only universal essentials', () {

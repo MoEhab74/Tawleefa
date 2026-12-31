@@ -725,10 +725,41 @@ void main() {
 
       final groups =
           HouseholdPreferencesHelper.dislikedGroupsFor(realIngredients);
+      final byId = {for (final ing in realIngredients) ing.id: ing};
       final seafoodIds = groups
           .firstWhere((g) => g.id == 'seafood')
           .ingredientIds
           .toSet();
+      final hareshNames = groups
+          .firstWhere((g) => g.id == 'haresh')
+          .ingredientIds
+          .map((id) => byId[id]!.nameAr)
+          .toSet();
+      final spicyNames = groups
+          .firstWhere((g) => g.id == 'spicy')
+          .ingredientIds
+          .map((id) => byId[id]!.nameAr)
+          .toSet();
+
+      expect(
+        hareshNames,
+        unorderedEquals({
+          'كبدة بلدي شرائح',
+          'سجق بلدي',
+          'عكاوي بلدي',
+          'مخ بلدي',
+          'ممبار بلدي',
+          'كوارع بلدي',
+        }),
+      );
+      expect(hareshNames, isNot(contains('كبدة فراخ')));
+      expect(hareshNames, isNot(contains('قوانص فراخ')));
+      expect(
+        spicyNames,
+        unorderedEquals({'فلفل حامي', 'شطة', 'فلفل هالبينو'}),
+      );
+      expect(spicyNames, isNot(contains('قشطة بلدي')));
+      expect(spicyNames, isNot(contains('زيت حار')));
 
       final households = [
         // Cold-start family of 4

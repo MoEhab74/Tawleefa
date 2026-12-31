@@ -50,6 +50,8 @@ class OnBoardingHeroSection extends StatelessWidget {
                 Assets.assetsImagesOnboardingHero,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
+                filterQuality: FilterQuality.high,
+                isAntiAlias: true,
               ),
             ),
           ),
