@@ -1,16 +1,15 @@
 flutter_native_splash:
   color: "#FCF8F5"
+  color_dark: "#251914"
   image: assets/images/splash_logo.png
+  image_dark: assets/images/splash_logo_dark.png
 
-  # branding: assets/images/splash_branding.png
-  # branding_mode: bottom
-
-  # إعدادات Android 12+ (مهمة جداً عشان القص الدائري)
+  # إعدادات Android 12+ (اللوجو عايم مباشرة على الخلفية بدون أي دايرة أو مربع)
   android_12:
     color: "#FCF8F5"
+    color_dark: "#251914"
     image: assets/images/splash_logo.png
-    icon_background_color: "#FCF8F5"
-    # branding: assets/images/splash_branding.png
+    image_dark: assets/images/splash_logo_dark.png
 
   fullscreen: true
   android: true

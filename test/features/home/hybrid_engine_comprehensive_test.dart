@@ -12,7 +12,7 @@ import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dar
 import 'package:tadbirrah/features/home/data/services/recipe_recommendation_engine.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 
-/// Loads the real 180-ingredient, 180-recipe Egyptian catalog directly from
+/// Loads the real 182-ingredient, 204-recipe Egyptian catalog directly from
 /// Supabase SQL seed files so integration tests exercise production data.
 ({List<IngredientModel> ingredients, List<RecipeModel> recipes})
     loadRealCatalogFromSeeds() {
@@ -22,6 +22,7 @@ import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
     'supabase/seeds/batch_03_meal_types.sql',
     'supabase/seeds/batch_04_side_dishes.sql',
     'supabase/seeds/batch_05_meal_types_refinement.sql',
+    'supabase/seeds/batch_06_egyptian_favorites.sql',
   ];
 
   final ingByName = <String, IngredientModel>{};
@@ -574,7 +575,7 @@ void main() {
     });
   });
 
-  group('Full 180-Recipe Real Production Catalog Integration & Stress Tests', () {
+  group('Full 204-Recipe Real Production Catalog Integration & Stress Tests', () {
     late List<IngredientModel> realIngredients;
     late List<RecipeModel> realRecipes;
 
@@ -584,13 +585,13 @@ void main() {
       realRecipes = loaded.recipes;
     });
 
-    test('loads exact 180 ingredients and 180 recipes from SQL seeds with strict lunch/side separation', () {
-      expect(realIngredients.length, 180);
-      expect(realRecipes.length, 180);
+    test('loads exact 182 ingredients and 204 recipes from SQL seeds with strict lunch/side separation', () {
+      expect(realIngredients.length, 182);
+      expect(realRecipes.length, 204);
       final sideCount = realRecipes.where((r) => r.isSideDish).length;
       expect(sideCount, 33);
       final lunchCount = realRecipes.where((r) => r.isMainLunch).length;
-      expect(lunchCount, greaterThan(115));
+      expect(lunchCount, greaterThan(135));
 
       // No recipe may carry both 'lunch' and 'side' simultaneously
       final ambiguous =
@@ -655,6 +656,57 @@ void main() {
           );
         }
       }
+
+      // Batch 06 culinary pairing & meal-type sanity checks
+      final chickenWarak = realRecipes.firstWhere(
+        (r) => r.nameAr == 'طاجن ورق عنب بالفراخ في قعر الحلة في الفرن',
+      );
+      expect(chickenWarak.isMainLunch, isTrue);
+      expect(chickenWarak.supportsMealType('dinner'), isFalse);
+
+      final chickenShawarmaFatta = realRecipes.firstWhere(
+        (r) =>
+            r.nameAr ==
+            'فتة شاورما فراخ سوري بالرز البسمتي والعيش المقرمش والثومية',
+      );
+      expect(chickenShawarmaFatta.isMainLunch, isTrue);
+      expect(chickenShawarmaFatta.supportsMealType('dinner'), isTrue);
+
+      final ranchPizza = realRecipes.firstWhere(
+        (r) => r.nameAr == 'بيتزا فراخ بالرانش والباربكيو بعجينة بيتي هشة',
+      );
+      final pizzaSides = engine.recommendSidePairings(
+        mainRecipe: ranchPizza,
+        allRecipes: realRecipes,
+        household: defaultHousehold,
+        pantryItems: const [],
+        maxResults: 3,
+        now: fixedMonday,
+      );
+      expect(pizzaSides.length, 3);
+      expect(
+        pizzaSides.any((s) => s.recipe.nameAr.contains('باذنجان عروس مخلل')),
+        isFalse,
+        reason: 'Homemade pizza must not pair with pickled eggplant',
+      );
+
+      final maqluba = realRecipes.firstWhere(
+        (r) => r.nameAr == 'مقلوبة فراخ بالباذنجان والبطاطس والرز البسمتي',
+      );
+      final maqlubaSides = engine.recommendSidePairings(
+        mainRecipe: maqluba,
+        allRecipes: realRecipes,
+        household: defaultHousehold,
+        pantryItems: const [],
+        maxResults: 3,
+        now: fixedMonday,
+      );
+      expect(maqlubaSides.length, 3);
+      expect(
+        maqlubaSides.any((s) => s.recipe.nameAr.contains('بابا غنوج')),
+        isFalse,
+        reason: 'Eggplant maqluba must not pair with baba ghanoush',
+      );
     });
 
     test(

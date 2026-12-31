@@ -115,6 +115,8 @@ class HouseholdPreferencesHelper {
     'مخ بلدي',
     'عكاوي',
     'سجق',
+    'ممبار',
+    'كوارع',
   ];
 
   static const List<String> _spicyKeywords = [

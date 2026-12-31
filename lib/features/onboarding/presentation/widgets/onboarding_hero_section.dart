@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tadbirrah/constants/assets.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
@@ -119,11 +118,12 @@ class OnBoardingHeroSection extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(8.r),
-                        child: SvgPicture.asset(
-                          Assets.assetsIconsAppLogoIcon,
+                        borderRadius: BorderRadius.circular(7.r),
+                        child: Image.asset(
+                          Assets.assetsImagesAppLogoLight,
                           width: 24.w,
                           height: 24.w,
+                          fit: BoxFit.cover,
                         ),
                       ),
                       const AppSizedBox(width: 6),

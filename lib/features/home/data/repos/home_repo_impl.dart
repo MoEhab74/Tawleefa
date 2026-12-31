@@ -16,8 +16,8 @@ class HomeRepoImpl implements HomeRepo {
   final AppDatabase appDatabase;
 
   static const _legacyRecipesDiskCacheKey = 'recipes_catalog_json_v1';
-  static const _legacyRecipesLastSyncKey = 'recipes_catalog_last_sync_ms_v3';
-  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v4';
+  static const _legacyRecipesLastSyncKey = 'recipes_catalog_last_sync_ms_v4';
+  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v5';
   static const _diskCacheRefreshInterval = Duration(hours: 24);
   static const _versionCheckCooldown = Duration(minutes: 15);
   static const _memoryCacheTtl = Duration(minutes: 10);

@@ -47,18 +47,32 @@ class SideDishPairingScorer {
     final mainHasMushroom = _containsAny(mainName, const ['مشروم', 'ستروجانوف']) ||
         _hasIngredientKeyword(mainRecipe, const ['مشروم']);
     final mainIsSoup = mainName.contains('شوربة');
-    final mainIsPastry =
-        _containsAny(mainName, const ['جلاش', 'رقاق', 'باف باستري', 'كبيبة']);
+    final mainIsPastry = _containsAny(
+      mainName,
+      const ['جلاش', 'رقاق', 'باف باستري', 'كبيبة', 'فطير شرقي'],
+    );
     final mainHasOrzo = mainName.contains('لسان عصفور');
     final mainIsHeavyCarb = _containsAny(
       mainName,
-      const ['مكرونة', 'لازانيا', 'بشاميل', 'نجرسكو', 'كشري', 'معمر', 'ماك'],
+      const [
+        'مكرونة',
+        'فوتوتشيني',
+        'لازانيا',
+        'بشاميل',
+        'نجرسكو',
+        'كشري',
+        'معمر',
+        'ماك',
+        'بيتزا',
+        'فطير',
+        'كريب',
+      ],
     );
     final mainIsShawarmaOrShish =
         _containsAny(mainName, const ['شاورما', 'شيش طاووق']);
     final mainIsEgyptianStreet = _containsAny(
       mainName,
-      const ['حواوشي', 'كبدة', 'سجق', 'قوانص', 'مخ بانيه'],
+      const ['حواوشي', 'فطير شرقي', 'كبدة', 'سجق', 'قوانص', 'مخ بانيه'],
     );
     final mainIsSteakOrSalmon = _containsAny(
       mainName,
@@ -440,7 +454,11 @@ class SideDishPairingScorer {
       'كبسة',
       'برياني',
       'مندي',
+      'مقلوبة',
+      'بتر تشيكن',
       'رز بالخلطة',
+      'رز بسمتي بالخلطة',
+      'رز بسمتي أصفر',
       'فتة شاورما',
     ])) {
       return _MainDishProfile.gulfSpicedRice;
@@ -448,6 +466,9 @@ class SideDishPairingScorer {
 
     if (_containsAny(name, const [
       'مكرونة',
+      'فوتوتشيني',
+      'ألفريدو',
+      'بيتزا',
       'لازانيا',
       'نجرسكو',
       'ماك آند تشيز',
@@ -468,6 +489,10 @@ class SideDishPairingScorer {
       'شاورما',
       'شيش طاووق',
       'تورتيلا',
+      'كريب',
+      'فطير شرقي',
+      'ريزو',
+      'كوردون بلو',
       'سندوتش',
       'توست',
       'سوسيس',
@@ -491,6 +516,9 @@ class SideDishPairingScorer {
         _containsAny(name, const [
           'محشي',
           'ورق عنب',
+          'ممبار',
+          'كوارع',
+          'مسخن',
           'حمام',
           'مشوي',
           'كفتة',
@@ -580,7 +608,17 @@ class SideDishPairingScorer {
         recipe.category == 'لحوم' ||
         _containsAny(
           cleanName,
-          const ['لحمة', 'كفتة', 'سجق', 'كبدة', 'سلامي', 'بسطرمة', 'لانشون'],
+          const [
+            'لحمة',
+            'كفتة',
+            'سجق',
+            'كبدة',
+            'سلامي',
+            'بسطرمة',
+            'لانشون',
+            'ممبار',
+            'كوارع',
+          ],
         ) ||
         recipe.ingredients.any((i) => i.ingredient?.category == 'لحوم');
   }

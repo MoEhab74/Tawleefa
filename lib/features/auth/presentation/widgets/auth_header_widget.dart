@@ -1,9 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:tadbirrah/constants/assets.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
@@ -18,22 +18,32 @@ class AuthHeaderWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const AppSizedBox(height: 16),
-        context.isDarkMode
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(28.r),
-                child: Image.asset(
-                  'assets/images/app_logo_dark.png',
-                  height: 150.h,
-                  width: 150.h,
-                  fit: BoxFit.cover,
-                ),
-              )
-            : SvgPicture.asset(
-                Assets.assetsIconsAppLogoLight,
-                height: 165.h,
-                fit: BoxFit.cover,
+        Container(
+          height: 132.w,
+          width: 132.w,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30.r),
+            boxShadow: [
+              BoxShadow(
+                color: context.isDarkMode
+                    ? Colors.black.withValues(alpha: 0.40)
+                    : AppColors.primary.withValues(alpha: 0.22),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
               ),
-        const AppSizedBox(height: 16),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(30.r),
+            child: Image.asset(
+              context.isDarkMode
+                  ? Assets.assetsImagesAppLogoDark
+                  : Assets.assetsImagesAppLogoLight,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        const AppSizedBox(height: 18),
         Text(
           LocaleKeys.authWelcomeTitle.tr(),
           style: AppTextStyles.bold22.copyWith(
