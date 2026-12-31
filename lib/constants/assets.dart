@@ -18,6 +18,10 @@ class Assets {
   /// assets/images/app_logo_light.png
   static const String assetsImagesAppLogoLight = "assets/images/app_logo_light.png";
 
+  /// Assets for assetsImagesAppLogoUi
+  /// assets/images/app_logo_ui.jpg
+  static const String assetsImagesAppLogoUi = "assets/images/app_logo_ui.jpg";
+
   /// Assets for assetsImagesMeal
   /// assets/images/meal.jpg
   static const String assetsImagesMeal = "assets/images/meal.jpg";

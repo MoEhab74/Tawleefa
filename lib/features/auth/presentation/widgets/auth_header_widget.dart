@@ -36,9 +36,7 @@ class AuthHeaderWidget extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(30.r),
             child: Image.asset(
-              context.isDarkMode
-                  ? Assets.assetsImagesAppLogoDark
-                  : Assets.assetsImagesAppLogoLight,
+              Assets.assetsImagesAppLogoUi,
               fit: BoxFit.cover,
             ),
           ),

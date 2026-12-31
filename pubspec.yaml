@@ -1,7 +1,7 @@
 name: tadbirrah
 description: "A clean, scalable Flutter project architecture using Feature-First / Clean Architecture."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -75,8 +75,9 @@ flutter:
   uses-material-design: true
   assets:
     - .env
-    - assets/images/
-    - assets/icons/
+    - assets/images/app_logo_ui.jpg
+    - assets/images/meal.jpg
+    - assets/images/onboarding_hero.jpg
     - assets/localization/
   fonts:
     - family: Cairo

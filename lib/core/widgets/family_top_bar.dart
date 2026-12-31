@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:tadbirrah/constants/assets.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/routing/app_routes.dart';
 import 'package:tadbirrah/core/services/get_it_service.dart';
@@ -41,9 +42,7 @@ class FamilyTopBar extends StatelessWidget {
           ),
           child: ClipOval(
             child: Image.asset(
-              context.isDarkMode
-                  ? 'assets/images/app_logo_dark.png'
-                  : 'assets/images/app_logo_light.png',
+              Assets.assetsImagesAppLogoUi,
               fit: BoxFit.cover,
             ),
           ),

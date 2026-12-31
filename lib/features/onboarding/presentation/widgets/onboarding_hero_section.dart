@@ -120,7 +120,7 @@ class OnBoardingHeroSection extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(7.r),
                         child: Image.asset(
-                          Assets.assetsImagesAppLogoLight,
+                          Assets.assetsImagesAppLogoUi,
                           width: 24.w,
                           height: 24.w,
                           fit: BoxFit.cover,
