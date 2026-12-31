@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/meal_history/data/models/meal_log_model.dart';
 import 'package:tadbirrah/features/meal_history/data/repos/meal_history_repo.dart';
+import 'package:tadbirrah/features/recipe_details/data/repos/recipe_details_repo.dart';
 
 class MealHistoryRepoImpl implements MealHistoryRepo {
   final SupabaseClient supabaseClient;
@@ -16,7 +17,7 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
 
   MealHistoryRepoImpl({
     required this.supabaseClient,
-    Stream<String>? onMealLogged,
+    Stream<MealLoggedEvent>? onMealLogged,
   }) {
     onMealLogged?.listen((_) => _logsCache.clear());
   }

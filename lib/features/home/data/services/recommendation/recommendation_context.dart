@@ -1,4 +1,5 @@
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
+import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
 
 /// Time-of-day / dish-role classification stored in `recipes.meal_types`.
@@ -9,6 +10,13 @@ enum MealType {
   side;
 
   String get dbValue => name;
+
+  static MealType? fromDbValue(String raw) {
+    for (final value in MealType.values) {
+      if (value.dbValue == raw) return value;
+    }
+    return null;
+  }
 
   /// Automatically selects the natural meal slot for the current time of day:
   /// - 05:00 – 11:29 -> breakfast
@@ -23,6 +31,52 @@ enum MealType {
       return MealType.lunch;
     }
     return MealType.dinner;
+  }
+
+  /// Resolves the meal slot a cooked [recipe] belongs to using explicit UI
+  /// context first, then the recipe's own `meal_types` and the time of day.
+  static MealType resolveForRecipe(
+    RecipeModel recipe, {
+    MealType? preferredMealType,
+    DateTime? now,
+  }) {
+    if (preferredMealType != null &&
+        recipe.supportsMealType(preferredMealType.dbValue)) {
+      return preferredMealType;
+    }
+
+    final supported =
+        recipe.mealTypes.map(fromDbValue).whereType<MealType>().toSet();
+
+    if (supported.isEmpty) {
+      return preferredMealType ?? MealType.lunch;
+    }
+
+    if (supported.length == 1) {
+      return supported.first;
+    }
+
+    final current = now ?? DateTime.now();
+    final natural = defaultForTime(current);
+    if (supported.contains(natural)) {
+      return natural;
+    }
+
+    if (natural == MealType.lunch) {
+      if (supported.contains(MealType.side)) {
+        return MealType.side;
+      }
+      if (supported.contains(MealType.breakfast) &&
+          supported.contains(MealType.dinner)) {
+        return current.hour < 15 ? MealType.breakfast : MealType.dinner;
+      }
+    }
+
+    if (natural == MealType.breakfast && supported.contains(MealType.lunch)) {
+      return MealType.lunch;
+    }
+
+    return supported.first;
   }
 }
 

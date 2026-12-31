@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/routing/app_router.dart';
 import 'package:tadbirrah/core/routing/app_routes.dart';
 import 'package:tadbirrah/core/services/get_it_service.dart';
 import 'package:tadbirrah/core/services/notification_scheduler_service.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/notifications/presentation/widgets/all_clear_banner.dart';
 import 'package:tadbirrah/features/notifications/presentation/widgets/cooked_today_banner.dart';
 import 'package:tadbirrah/features/notifications/presentation/widgets/daily_reminder_status_card.dart';
@@ -164,13 +166,13 @@ class NotificationsView extends StatelessWidget {
                           ),
                           child: ExpiryAlertTile(
                             alert: alert,
-                            cookedToday: snapshot.cookedTodayRecipeName != null,
+                            cookedToday: snapshot.hasCookedLunchToday,
                             onDismiss: () =>
                                 scheduler.dismissExpiryAlert(alert.item),
                             onTap: () {
-                              final cookedToday =
-                                  snapshot.cookedTodayRecipeName != null;
-                              final isPostLunchToday = cookedToday &&
+                              final cookedLunchToday =
+                                  snapshot.hasCookedLunchToday;
+                              final isPostLunchToday = cookedLunchToday &&
                                   !alert.item.isExpired &&
                                   alert.item.isExpiringToday;
                               final rescue = alert.rescueRecipe;
@@ -192,11 +194,11 @@ class NotificationsView extends StatelessWidget {
                     const AllClearBanner(),
                   ],
 
-                  // 4. Today's Top Pick (or Cooked Today Celebration)
-                  if (snapshot.cookedTodayRecipeName != null) ...[
+                  // 4. Today's Logged Meals Banner (breakfast / lunch / dinner / side)
+                  if (snapshot.cookedTodayMeals.isNotEmpty) ...[
                     const AppSizedBox(height: 20),
                     CookedTodayBanner(
-                      recipeName: snapshot.cookedTodayRecipeName!,
+                      cookedMeals: snapshot.cookedTodayMeals,
                       leftoverExpiringItems:
                           snapshot.leftoverExpiringTodayItems,
                       onOpenKitchenTap: () {
@@ -204,7 +206,11 @@ class NotificationsView extends StatelessWidget {
                         context.go(AppRoutes.kitchen);
                       },
                     ),
-                  ] else if (snapshot.todayTopPick != null) ...[
+                  ],
+
+                  // 5. Today's Lunch Top Pick (stays visible until LUNCH is cooked!)
+                  if (!snapshot.hasCookedLunchToday &&
+                      snapshot.todayTopPick != null) ...[
                     const AppSizedBox(height: 20),
                     Text(
                       LocaleKeys.notificationsTodayPickTitle.tr(),
@@ -218,7 +224,10 @@ class NotificationsView extends StatelessWidget {
                       onTap: () {
                         context.push(
                           AppRoutes.recipeDetails,
-                          extra: snapshot.todayTopPick!.recipe,
+                          extra: RecipeDetailsArgs(
+                            recipe: snapshot.todayTopPick!.recipe,
+                            mealType: MealType.lunch,
+                          ),
                         );
                       },
                     ),

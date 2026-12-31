@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tadbirrah/core/services/notification_scheduler_service.dart';
 import 'package:tadbirrah/core/shared/household/data/repos/household_repo.dart';
 import 'package:tadbirrah/features/meal_history/data/models/meal_log_model.dart';
 import 'package:tadbirrah/features/meal_history/data/repos/meal_history_repo.dart';
@@ -12,12 +13,14 @@ class MealHistoryCubit extends Cubit<MealHistoryState> {
   final MealHistoryRepo mealHistoryRepo;
   final HouseholdRepo householdRepo;
   final RecipeDetailsRepo recipeDetailsRepo;
+  final NotificationSchedulerService notificationScheduler;
   late final StreamSubscription<void> _notesSub;
 
   MealHistoryCubit({
     required this.mealHistoryRepo,
     required this.householdRepo,
     required this.recipeDetailsRepo,
+    required this.notificationScheduler,
   }) : super(const MealHistoryState()) {
     _notesSub = recipeDetailsRepo.onNotesChanged.listen((_) => _refreshNotes());
   }
@@ -80,6 +83,8 @@ class MealHistoryCubit extends Cubit<MealHistoryState> {
 
   Future<void> deleteMealLog(String logId) async {
     final previousLogs = state.logs;
+    final deletedLog =
+        previousLogs.where((log) => log.id == logId).firstOrNull;
     emit(state.copyWith(
       logs: previousLogs.where((log) => log.id != logId).toList(),
       clearError: true,
@@ -93,7 +98,21 @@ class MealHistoryCubit extends Cubit<MealHistoryState> {
         logs: previousLogs,
         errorMessage: err.errorMessage,
       )),
-      (_) {},
+      (_) {
+        if (deletedLog != null) {
+          final now = DateTime.now();
+          final cooked = deletedLog.cookedAt;
+          final isToday = cooked.year == now.year &&
+              cooked.month == now.month &&
+              cooked.day == now.day;
+          if (isToday) {
+            recipeDetailsRepo.clearCookedTodayCacheFor(deletedLog.recipe.id);
+            unawaited(
+              notificationScheduler.unmarkRecipeCooked(deletedLog.recipe.id),
+            );
+          }
+        }
+      },
     );
   }
 

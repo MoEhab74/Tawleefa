@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/kitchen/data/repos/kitchen_repo.dart';
 import 'package:tadbirrah/features/recipe_details/data/repos/recipe_details_repo.dart';
 
@@ -11,6 +12,7 @@ class CookingModeCubit extends Cubit<CookingModeState> {
   final RecipeDetailsRepo recipeDetailsRepo;
   final KitchenRepo kitchenRepo;
   Timer? _timer;
+  MealType? _mealType;
 
   CookingModeCubit({
     required this.recipeDetailsRepo,
@@ -20,8 +22,10 @@ class CookingModeCubit extends Cubit<CookingModeState> {
   void startCooking({
     required RecipeModel recipe,
     required int servings,
+    MealType? mealType,
   }) {
     _stopTimer();
+    _mealType = mealType;
     final firstSeconds = _extractSecondsForStep(recipe, 0);
     emit(CookingModeState(
       recipe: recipe,
@@ -141,7 +145,11 @@ class CookingModeCubit extends Cubit<CookingModeState> {
       return;
     }
 
-    final logRes = await recipeDetailsRepo.logMealCookedToday(recipe.id);
+    final logRes = await recipeDetailsRepo.logMealCookedToday(
+      recipe.id,
+      mealType: _mealType,
+      recipe: recipe,
+    );
     if (isClosed) return;
 
     logRes.fold(

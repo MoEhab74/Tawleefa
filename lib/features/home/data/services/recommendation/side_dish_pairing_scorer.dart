@@ -41,7 +41,9 @@ class SideDishPairingScorer {
         _hasIngredientKeyword(mainRecipe, const ['باذنجان']);
     final mainHasLentils = _containsAny(mainName, const ['عدس', 'كشري']) ||
         _hasIngredientKeyword(mainRecipe, const ['عدس']);
-    final mainHasPotato = _containsAny(mainName, const ['بطاطس', 'بطاطا']);
+    final mainHasPotato = _containsAny(mainName, const ['بطاطس', 'بطاطا']) ||
+        _containsAny(mainRecipe.descriptionAr ?? '', const ['بطاطس محمرة', 'بطاطس مقلية']);
+    final mainHasBulgur = mainName.contains('برغل');
     final mainHasMushroom = _containsAny(mainName, const ['مشروم', 'ستروجانوف']) ||
         _hasIngredientKeyword(mainRecipe, const ['مشروم']);
     final mainIsSoup = mainName.contains('شوربة');
@@ -79,6 +81,7 @@ class SideDishPairingScorer {
       if (mainHasOrzo && sideName.contains('لسان عصفور')) continue;
       if (mainHasLentils && sideName.contains('عدس')) continue;
       if (mainHasPotato && sideName.contains('بطاطس')) continue;
+      if (mainHasBulgur && sideName.contains('برغل مفلفل')) continue;
       if (mainHasMushroom && sideName.contains('مشروم')) continue;
       if (mainHasEggplant &&
           (_containsAny(sideName, const ['باذنجان', 'بابا غنوج', 'مسقعة']) ||
@@ -103,6 +106,11 @@ class SideDishPairingScorer {
                 'مشروم',
                 'دقوس',
                 'كول سلو',
+                'بصارة',
+                'مسقعة',
+                'قرنبيط',
+                'فتة باذنجان',
+                'برغل مفلفل',
               ],
             )) {
           continue;
@@ -112,7 +120,17 @@ class SideDishPairingScorer {
       if (mainProfile == _MainDishProfile.pastaAndSteak &&
           _containsAny(
             sideName,
-            const ['باذنجان عروس مخلل', 'بصارة', 'مسقعة', 'دقوس', 'ثومية', 'عدس'],
+            const [
+              'باذنجان عروس مخلل',
+              'بصارة',
+              'مسقعة',
+              'قرنبيط',
+              'فتة باذنجان',
+              'برغل مفلفل',
+              'دقوس',
+              'ثومية',
+              'عدس',
+            ],
           )) {
         continue;
       }
@@ -136,13 +154,24 @@ class SideDishPairingScorer {
       if (mainProfile == _MainDishProfile.gulfSpicedRice &&
           _containsAny(
             sideName,
-            const ['بصارة', 'مسقعة', 'جارليك بريد', 'عيش بالتوم', 'مشروم'],
+            const [
+              'بصارة',
+              'مسقعة',
+              'قرنبيط',
+              'برغل مفلفل',
+              'جارليك بريد',
+              'عيش بالتوم',
+              'مشروم',
+            ],
           )) {
         continue;
       }
 
       if (mainProfile == _MainDishProfile.fastWrapsAndCrispy &&
-          _containsAny(sideName, const ['بصارة', 'مسقعة', 'عدس'])) {
+          _containsAny(
+            sideName,
+            const ['بصارة', 'مسقعة', 'قرنبيط', 'فتة باذنجان', 'برغل مفلفل', 'عدس'],
+          )) {
         continue;
       }
 
@@ -446,6 +475,7 @@ class SideDishPairingScorer {
       'ستربس',
       'زنجر',
       'بانيه',
+      'أجنحة',
       'بول فراخ',
       'كبدة',
       'سجق',

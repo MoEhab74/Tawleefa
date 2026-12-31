@@ -17,6 +17,7 @@ import 'package:tadbirrah/features/household_setup/presentation/views/household_
 import 'package:tadbirrah/features/kitchen/presentation/manager/cubit/kitchen_cubit.dart';
 import 'package:tadbirrah/features/kitchen/presentation/views/kitchen_view.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/onboarding/presentation/views/on_boarding_view.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/manager/cubit/recipe_details_cubit.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/views/recipe_details_view.dart';
@@ -29,6 +30,18 @@ import '../../features/home/presentation/manager/cubit/home_cubit.dart';
 import '../../features/home/presentation/views/home_view.dart';
 import 'app_routes.dart';
 import 'main_shell_route.dart';
+
+class RecipeDetailsArgs {
+  const RecipeDetailsArgs({
+    required this.recipe,
+    this.mealType,
+    this.showSidePairings,
+  });
+
+  final RecipeModel recipe;
+  final MealType? mealType;
+  final bool? showSidePairings;
+}
 
 class AppRouter {
   AppRouter._();
@@ -77,10 +90,26 @@ class AppRouter {
           path: AppRoutes.recipeDetails,
           parentNavigatorKey: rootNavigatorKey,
           builder: (context, state) {
-            final recipe = state.extra as RecipeModel;
+            final extra = state.extra;
+            final RecipeModel recipe;
+            final MealType? mealType;
+            final bool? showSidePairings;
+            if (extra is RecipeDetailsArgs) {
+              recipe = extra.recipe;
+              mealType = extra.mealType;
+              showSidePairings = extra.showSidePairings;
+            } else {
+              recipe = extra as RecipeModel;
+              mealType = null;
+              showSidePairings = null;
+            }
             return BlocProvider(
-              create: (context) =>
-                  getIt<RecipeDetailsCubit>()..loadRecipe(recipe),
+              create: (context) => getIt<RecipeDetailsCubit>()
+                ..loadRecipe(
+                  recipe,
+                  mealType: mealType,
+                  showSidePairings: showSidePairings,
+                ),
               child: const RecipeDetailsView(),
             );
           },

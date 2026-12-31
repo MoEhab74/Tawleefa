@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tadbirrah/core/services/get_it_service.dart';
 import 'package:tadbirrah/core/widgets/app_recipe_image.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/manager/cubit/recipe_details_cubit.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/views/recipe_details_view.dart';
 
@@ -108,6 +109,7 @@ class RecipeOpenContainer extends StatelessWidget {
   final RecipeModel recipe;
   final bool? initialIsFavorite;
   final bool showSidePairings;
+  final MealType? mealType;
   final String? heroTag;
   final Widget Function(VoidCallback openContainer) closedBuilder;
 
@@ -116,6 +118,7 @@ class RecipeOpenContainer extends StatelessWidget {
     required this.recipe,
     this.initialIsFavorite,
     this.showSidePairings = true,
+    this.mealType,
     this.heroTag,
     required this.closedBuilder,
   });
@@ -131,6 +134,7 @@ class RecipeOpenContainer extends StatelessWidget {
               recipe,
               initialIsFavorite: initialIsFavorite,
               showSidePairings: showSidePairings,
+              mealType: mealType,
             ),
           child: RecipeDetailsView(heroTag: heroTag),
         ),

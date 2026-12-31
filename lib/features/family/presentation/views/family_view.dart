@@ -7,6 +7,7 @@ import 'package:tadbirrah/core/functions/animated_snack_bar.dart';
 import 'package:tadbirrah/core/functions/app_warning_dialog.dart';
 import 'package:tadbirrah/core/functions/screen_transition_overlay.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
+import 'package:tadbirrah/core/routing/app_router.dart';
 import 'package:tadbirrah/core/routing/app_routes.dart';
 import 'package:tadbirrah/core/shared/household/cubit/household_cubit.dart';
 import 'package:tadbirrah/core/shared/household/data/models/household_model.dart';
@@ -96,7 +97,10 @@ class _FamilyViewState extends State<FamilyView> {
             result: result,
             onOpenRecipe: () => context.push(
               AppRoutes.recipeDetails,
-              extra: result.winner.recipe,
+              extra: RecipeDetailsArgs(
+                recipe: result.winner.recipe,
+                mealType: familyCubit.activeVotingMealType,
+              ),
             ),
             onResetVoting: familyCubit.resetVotes,
           );

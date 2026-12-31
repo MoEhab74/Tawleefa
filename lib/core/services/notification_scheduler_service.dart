@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:tadbirrah/core/cache/cache_helper.dart';
 import 'package:tadbirrah/core/services/local_notification_service.dart';
@@ -17,13 +19,41 @@ class ExpiryRescueAlert {
   final RecommendedRecipeModel? rescueRecipe;
 }
 
+class CookedMealEntry {
+  const CookedMealEntry({
+    required this.recipeId,
+    required this.recipeName,
+    required this.mealType,
+  });
+
+  final String recipeId;
+  final String recipeName;
+  final MealType mealType;
+
+  Map<String, dynamic> toJson() => {
+        'recipeId': recipeId,
+        'recipeName': recipeName,
+        'mealType': mealType.dbValue,
+      };
+
+  factory CookedMealEntry.fromJson(Map<String, dynamic> json) {
+    final rawType = json['mealType'] as String? ?? 'lunch';
+    final resolvedType = MealType.fromDbValue(rawType) ?? MealType.lunch;
+    return CookedMealEntry(
+      recipeId: json['recipeId'] as String? ?? '',
+      recipeName: json['recipeName'] as String? ?? '',
+      mealType: resolvedType,
+    );
+  }
+}
+
 class NotificationCenterSnapshot {
   const NotificationCenterSnapshot({
     required this.notificationsEnabled,
     required this.reminderTime,
     required this.expiryAlerts,
     this.todayTopPick,
-    this.cookedTodayRecipeName,
+    this.cookedTodayMeals = const [],
     this.leftoverExpiringTodayItems = const [],
   });
 
@@ -32,15 +62,26 @@ class NotificationCenterSnapshot {
         reminderTime = '11:00:00',
         expiryAlerts = const [],
         todayTopPick = null,
-        cookedTodayRecipeName = null,
+        cookedTodayMeals = const [],
         leftoverExpiringTodayItems = const [];
 
   final bool notificationsEnabled;
   final String reminderTime;
   final List<ExpiryRescueAlert> expiryAlerts;
   final RecommendedRecipeModel? todayTopPick;
-  final String? cookedTodayRecipeName;
+  final List<CookedMealEntry> cookedTodayMeals;
   final List<PantryItemModel> leftoverExpiringTodayItems;
+
+  /// True ONLY when a lunch meal has been cooked/logged today.
+  /// Breakfast, dinner, or side dishes never suppress today's lunch reminder
+  /// or today's top lunch pick.
+  bool get hasCookedLunchToday =>
+      cookedTodayMeals.any((entry) => entry.mealType == MealType.lunch);
+
+  String? get cookedLunchRecipeName => cookedTodayMeals
+      .where((entry) => entry.mealType == MealType.lunch)
+      .map((entry) => entry.recipeName)
+      .firstOrNull;
 
   NotificationCenterSnapshot copyWith({
     bool? notificationsEnabled,
@@ -48,7 +89,7 @@ class NotificationCenterSnapshot {
     List<ExpiryRescueAlert>? expiryAlerts,
     RecommendedRecipeModel? todayTopPick,
     bool clearTodayTopPick = false,
-    String? cookedTodayRecipeName,
+    List<CookedMealEntry>? cookedTodayMeals,
     List<PantryItemModel>? leftoverExpiringTodayItems,
   }) {
     return NotificationCenterSnapshot(
@@ -57,8 +98,7 @@ class NotificationCenterSnapshot {
       expiryAlerts: expiryAlerts ?? this.expiryAlerts,
       todayTopPick:
           clearTodayTopPick ? null : (todayTopPick ?? this.todayTopPick),
-      cookedTodayRecipeName:
-          cookedTodayRecipeName ?? this.cookedTodayRecipeName,
+      cookedTodayMeals: cookedTodayMeals ?? this.cookedTodayMeals,
       leftoverExpiringTodayItems:
           leftoverExpiringTodayItems ?? this.leftoverExpiringTodayItems,
     );
@@ -69,11 +109,16 @@ class NotificationSchedulerService {
   NotificationSchedulerService({
     required LocalNotificationService localNotificationService,
     required RecipeRecommendationEngine recipeRecommendationEngine,
+    DateTime Function()? clock,
   })  : _localNotifications = localNotificationService,
-        _engine = recipeRecommendationEngine;
+        _engine = recipeRecommendationEngine,
+        _clock = clock ?? DateTime.now;
 
   final LocalNotificationService _localNotifications;
   final RecipeRecommendationEngine _engine;
+  final DateTime Function() _clock;
+
+  DateTime _now() => _clock();
 
   /// Live snapshot powering NotificationsView across all tabs.
   final ValueNotifier<NotificationCenterSnapshot> snapshotNotifier =
@@ -93,8 +138,10 @@ class NotificationSchedulerService {
   static const String _dismissedKeysPref = 'notif_dismissed_expiry_keys_v2';
   static const String _snoozedTodayDatePref = 'notif_snoozed_today_date_v1';
   static const String _snoozedTodayIdsPref = 'notif_snoozed_today_ids_v1';
-  static const String _cookedTodayDatePref = 'notif_cooked_today_date_v1';
-  static const String _cookedTodayNamePref = 'notif_cooked_today_name_v1';
+  static const String _legacyCookedTodayDatePref = 'notif_cooked_today_date_v1';
+  static const String _legacyCookedTodayNamePref = 'notif_cooked_today_name_v1';
+  static const String _cookedTodayDatePref = 'notif_cooked_today_date_v2';
+  static const String _cookedTodayMealsPref = 'notif_cooked_today_meals_v2';
 
   /// When true, the user explicitly edited their reminder time today, so we
   /// still fire today's reminder if the new time is still ahead of now.
@@ -108,7 +155,7 @@ class NotificationSchedulerService {
   Set<String> _lastRecentMealIds = const {};
 
   String _todayIso() {
-    final now = DateTime.now();
+    final now = _now();
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
@@ -149,19 +196,53 @@ class NotificationSchedulerService {
     );
   }
 
-  String? _getCookedTodayName() {
+  List<CookedMealEntry> _getCookedTodayMeals() {
     final savedDate = CacheHelper.getString(key: _cookedTodayDatePref);
-    if (savedDate == _todayIso()) {
-      return CacheHelper.getString(key: _cookedTodayNamePref);
+    if (savedDate != _todayIso()) return const [];
+    final raw = CacheHelper.getString(key: _cookedTodayMealsPref);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(CookedMealEntry.fromJson)
+          .where((e) => e.recipeName.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
     }
-    return null;
+  }
+
+  Future<void> _saveCookedTodayMeals(List<CookedMealEntry> meals) async {
+    await CacheHelper.removeData(key: _legacyCookedTodayDatePref);
+    await CacheHelper.removeData(key: _legacyCookedTodayNamePref);
+    if (meals.isEmpty) {
+      await CacheHelper.removeData(key: _cookedTodayDatePref);
+      await CacheHelper.removeData(key: _cookedTodayMealsPref);
+      return;
+    }
+    await CacheHelper.saveData(key: _cookedTodayDatePref, value: _todayIso());
+    await CacheHelper.saveData(
+      key: _cookedTodayMealsPref,
+      value: jsonEncode(meals.map((e) => e.toJson()).toList()),
+    );
   }
 
   /// Called when the user finishes cooking or logs a meal today:
   /// - Snoozes expiry alerts for ingredients used in [recipe] for TODAY only
   ///   (so if leftovers still remain tomorrow, tomorrow suggests a fresh rescue meal!)
-  /// - Marks today's lunch as cooked so today's reminder & top pick stop nagging
-  Future<void> markRecipeCooked(RecipeModel recipe) async {
+  /// - Records the exact [MealType] (breakfast / lunch / dinner / side) so ONLY
+  ///   logging a **lunch** meal suppresses today's lunch reminder and lunch top pick.
+  Future<void> markRecipeCooked(
+    RecipeModel recipe, {
+    MealType? mealType,
+  }) async {
+    final resolvedMealType = MealType.resolveForRecipe(
+      recipe,
+      preferredMealType: mealType,
+      now: _now(),
+    );
+
     final usedIngredientIds =
         recipe.ingredients.map((i) => i.ingredientId).toSet();
 
@@ -174,9 +255,26 @@ class NotificationSchedulerService {
     }
     await _saveSnoozedTodayItemIds(snoozedToday);
 
-    _allowTodayAfterCustomTime = false;
-    await CacheHelper.saveData(key: _cookedTodayDatePref, value: _todayIso());
-    await CacheHelper.saveData(key: _cookedTodayNamePref, value: recipe.nameAr);
+    final existingMeals = List<CookedMealEntry>.of(_getCookedTodayMeals());
+    final newEntry = CookedMealEntry(
+      recipeId: recipe.id,
+      recipeName: recipe.nameAr,
+      mealType: resolvedMealType,
+    );
+    final existingIdx = existingMeals.indexWhere((e) => e.recipeId == recipe.id);
+    if (existingIdx >= 0) {
+      existingMeals[existingIdx] = newEntry;
+    } else {
+      existingMeals.add(newEntry);
+    }
+    await _saveCookedTodayMeals(existingMeals);
+
+    if (resolvedMealType == MealType.lunch) {
+      _allowTodayAfterCustomTime = false;
+    }
+
+    final hasCookedLunch =
+        existingMeals.any((e) => e.mealType == MealType.lunch);
 
     final remainingAlerts = snapshotNotifier.value.expiryAlerts
         .where((a) => !snoozedToday.contains(a.item.id))
@@ -191,11 +289,27 @@ class NotificationSchedulerService {
 
     snapshotNotifier.value = snapshotNotifier.value.copyWith(
       expiryAlerts: remainingAlerts,
-      clearTodayTopPick: true,
-      cookedTodayRecipeName: recipe.nameAr,
+      clearTodayTopPick: hasCookedLunch,
+      cookedTodayMeals: existingMeals,
       leftoverExpiringTodayItems: leftoverItems,
     );
     alertsCountNotifier.value = remainingAlerts.length;
+  }
+
+  /// Removes a meal cooked today (e.g. when deleted from Meal History) and
+  /// re-syncs today's top pick and daily lunch reminder immediately.
+  Future<void> unmarkRecipeCooked(String recipeId) async {
+    final existingMeals = _getCookedTodayMeals();
+    final updated =
+        existingMeals.where((entry) => entry.recipeId != recipeId).toList();
+    if (updated.length == existingMeals.length) return;
+
+    await _saveCookedTodayMeals(updated);
+    snapshotNotifier.value = snapshotNotifier.value.copyWith(
+      cookedTodayMeals: updated,
+    );
+    _lastScheduledSignature = null;
+    await _resyncIfReady();
   }
 
   /// Called when the user explicitly changes their reminder time so today's
@@ -261,9 +375,12 @@ class NotificationSchedulerService {
     _lastPantryItems = pantryItems;
     _lastRecentMealIds = recentMealLogRecipeIds;
 
+    final now = _now();
     final dismissedKeys = _getDismissedKeys();
     final snoozedTodayIds = _getSnoozedTodayItemIds();
-    final cookedTodayName = _getCookedTodayName();
+    final cookedTodayMeals = _getCookedTodayMeals();
+    final hasCookedLunch =
+        cookedTodayMeals.any((entry) => entry.mealType == MealType.lunch);
 
     // 1. نحسب أفضل وصفات الغداء وتنبيهات الصلاحية الحية لمركز الإشعارات (حتى لو الإشعارات مقفولة)
     final recommended = _engine.recommend(
@@ -272,6 +389,7 @@ class NotificationSchedulerService {
       pantryItems: pantryItems,
       recentMealLogRecipeIds: recentMealLogRecipeIds,
       mealType: MealType.lunch,
+      now: now,
     );
 
     final nonRecentRecommended = recommended
@@ -284,7 +402,9 @@ class NotificationSchedulerService {
         .where((item) =>
             item.expiryDate != null &&
             item.quantity > 0 &&
-            (item.isExpired || item.isExpiringSoon(thresholdDays: 3)) &&
+            (item.isExpiredAt(now) ||
+                ((item.daysUntilExpiry(now) ?? 99) <= 3 &&
+                    (item.daysUntilExpiry(now) ?? -1) >= 0)) &&
             !dismissedKeys.contains(_alertKey(item)) &&
             !snoozedTodayIds.contains(item.id))
         .toList()
@@ -297,13 +417,14 @@ class NotificationSchedulerService {
         nonRecentRecipes.isNotEmpty ? nonRecentRecipes : allRecipes;
 
     final expiryAlerts = urgentItems.map((item) {
-      final rescue = (!item.isExpired && item.ingredientId != null)
+      final rescue = (!item.isExpiredAt(now) && item.ingredientId != null)
           ? _engine.findBestRescueRecipeForIngredient(
               ingredientId: item.ingredientId!,
               allRecipes: rescueRecipePool,
               household: household,
               pantryItems: pantryItems,
               recentMealLogRecipeIds: recentMealLogRecipeIds,
+              now: now,
             )
           : null;
       return ExpiryRescueAlert(item: item, rescueRecipe: rescue);
@@ -314,7 +435,8 @@ class NotificationSchedulerService {
             snoozedTodayIds.contains(item.id) &&
             item.expiryDate != null &&
             item.quantity > 0 &&
-            item.isExpiringSoon(thresholdDays: 3) &&
+            ((item.daysUntilExpiry(now) ?? 99) <= 3 &&
+                (item.daysUntilExpiry(now) ?? -1) >= 0) &&
             !dismissedKeys.contains(_alertKey(item)))
         .toList()
       ..sort((a, b) => a.expiryDate!.compareTo(b.expiryDate!));
@@ -323,10 +445,10 @@ class NotificationSchedulerService {
       notificationsEnabled: household.notificationsEnabled,
       reminderTime: household.reminderTime,
       expiryAlerts: expiryAlerts,
-      todayTopPick: cookedTodayName != null
+      todayTopPick: hasCookedLunch
           ? null
           : (freshPool.isNotEmpty ? freshPool.first : null),
-      cookedTodayRecipeName: cookedTodayName,
+      cookedTodayMeals: cookedTodayMeals,
       leftoverExpiringTodayItems: leftoverExpiringTodayItems,
     );
     alertsCountNotifier.value = expiryAlerts.length;
@@ -344,13 +466,13 @@ class NotificationSchedulerService {
         .where((item) =>
             item.expiryDate != null &&
             item.quantity > 0 &&
-            (item.daysUntilExpiry() ?? -1) >= 0 &&
+            (item.daysUntilExpiry(now) ?? -1) >= 0 &&
             !dismissedKeys.contains(_alertKey(item)))
         .toList()
       ..sort((a, b) => a.expiryDate!.compareTo(b.expiryDate!));
 
     // 3. نحسب بصمة سريعة للجدول — لو ماتغيرش من آخر مرة نتخطى cancelAll + نداءات النظام!
-    final cookedTodayFlag = cookedTodayName != null && !_allowTodayAfterCustomTime;
+    final cookedLunchTodayFlag = hasCookedLunch && !_allowTodayAfterCustomTime;
     final topPicksSig = freshPool
         .take(_daysToSchedule)
         .map((r) => '${r.recipe.id}:${r.missingCostEgp}')
@@ -360,7 +482,7 @@ class NotificationSchedulerService {
         .map((i) => '${_alertKey(i)}:${snoozedTodayIds.contains(i.id)}')
         .join(',');
     final scheduleSignature =
-        '${_todayIso()}|${household.reminderTime}|$cookedTodayFlag|$topPicksSig|$expirySig';
+        '${_todayIso()}|${household.reminderTime}|$cookedLunchTodayFlag|$topPicksSig|$expirySig';
 
     if (scheduleSignature == _lastScheduledSignature) {
       return;
@@ -370,11 +492,11 @@ class NotificationSchedulerService {
     // 4. نمسح الجدول القديم عشان ميبقاش فيه إشعارات لمكونات اتمسحت أو وقت قديم
     await _localNotifications.cancelAll();
 
-    // 5. نجدول تذكير الغدا للـ 7 أيام الجاية (لو طبخ النهارده وما غيّرش الوقت نبدأ من بكرة)
+    // 5. نجدول تذكير الغدا للـ 7 أيام الجاية (فقط لو طبخ الغداء النهارده وما غيّرش الوقت نبدأ من بكرة)
     await _scheduleDailyLunchReminders(
       household: household,
       recommended: freshPool,
-      cookedToday: cookedTodayName != null && !_allowTodayAfterCustomTime,
+      cookedLunchToday: cookedLunchTodayFlag,
     );
 
     // 6. نجدول تنبيهات إنقاذ المكونات اللي ليها تاريخ صلاحية ولسه متعالجتش
@@ -400,8 +522,10 @@ class NotificationSchedulerService {
     await CacheHelper.removeData(key: _dismissedKeysPref);
     await CacheHelper.removeData(key: _snoozedTodayDatePref);
     await CacheHelper.removeData(key: _snoozedTodayIdsPref);
+    await CacheHelper.removeData(key: _legacyCookedTodayDatePref);
+    await CacheHelper.removeData(key: _legacyCookedTodayNamePref);
     await CacheHelper.removeData(key: _cookedTodayDatePref);
-    await CacheHelper.removeData(key: _cookedTodayNamePref);
+    await CacheHelper.removeData(key: _cookedTodayMealsPref);
     await _localNotifications.cancelAll();
   }
 
@@ -409,17 +533,18 @@ class NotificationSchedulerService {
   Future<void> _scheduleDailyLunchReminders({
     required HouseholdModel household,
     required List<RecommendedRecipeModel> recommended,
-    required bool cookedToday,
+    required bool cookedLunchToday,
   }) async {
     if (recommended.isEmpty) return;
 
     final (hour, minute) = _parseReminderTime(household.reminderTime);
-    final now = DateTime.now();
+    final now = _now();
 
-    // لو طبخ النهارده أو معاد النهارده عدى بالفعل، نبدأ الجدولة من بكرة
+    // لو طبخ غداء النهارده أو معاد النهارده عدى بالفعل، نبدأ الجدولة من بكرة
     final todayAtReminder =
         DateTime(now.year, now.month, now.day, hour, minute);
-    final startOffset = (!cookedToday && todayAtReminder.isAfter(now)) ? 0 : 1;
+    final startOffset =
+        (!cookedLunchToday && todayAtReminder.isAfter(now)) ? 0 : 1;
 
     final picks = recommended.take(_daysToSchedule).toList();
 
@@ -467,7 +592,7 @@ class NotificationSchedulerService {
     required Set<String> recentMealLogRecipeIds,
     required Set<String> snoozedTodayIds,
   }) async {
-    final now = DateTime.now();
+    final now = _now();
     var nextId = _expiryBaseId;
     var scheduledCount = 0;
 
@@ -529,6 +654,7 @@ class NotificationSchedulerService {
               household: household,
               pantryItems: pantryItems,
               recentMealLogRecipeIds: recentMealLogRecipeIds,
+              now: now,
             )
           : null;
 

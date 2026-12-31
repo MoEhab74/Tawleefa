@@ -310,6 +310,7 @@ class RecipeDetailsView extends StatelessWidget {
                       ..startCooking(
                         recipe: recipe,
                         servings: state.servings,
+                        mealType: cubit.mealType,
                       ),
                     child: const CookingModeView(),
                   ),

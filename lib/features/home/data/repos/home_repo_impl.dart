@@ -9,13 +9,15 @@ import 'package:tadbirrah/core/errors/errors/error_model.dart';
 import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
 import 'package:tadbirrah/features/home/data/repos/home_repo.dart';
 import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
+import 'package:tadbirrah/features/recipe_details/data/repos/recipe_details_repo.dart';
 
 class HomeRepoImpl implements HomeRepo {
   final SupabaseClient supabaseClient;
   final AppDatabase appDatabase;
 
   static const _legacyRecipesDiskCacheKey = 'recipes_catalog_json_v1';
-  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v3';
+  static const _legacyRecipesLastSyncKey = 'recipes_catalog_last_sync_ms_v3';
+  static const _recipesLastSyncKey = 'recipes_catalog_last_sync_ms_v4';
   static const _diskCacheRefreshInterval = Duration(hours: 24);
   static const _versionCheckCooldown = Duration(minutes: 15);
   static const _memoryCacheTtl = Duration(minutes: 10);
@@ -38,12 +40,12 @@ class HomeRepoImpl implements HomeRepo {
   HomeRepoImpl({
     required this.supabaseClient,
     required this.appDatabase,
-    Stream<String>? onMealLogged,
+    Stream<MealLoggedEvent>? onMealLogged,
   }) {
-    onMealLogged?.listen((recipeId) {
+    onMealLogged?.listen((event) {
       if (_cachedMealHistory != null) {
         _cachedMealHistory = [
-          MealLogSummary(recipeId: recipeId, cookedAt: DateTime.now()),
+          MealLogSummary(recipeId: event.recipeId, cookedAt: DateTime.now()),
           ..._cachedMealHistory!,
         ];
         _mealHistoryFetchedAt = DateTime.now();
@@ -130,6 +132,7 @@ class HomeRepoImpl implements HomeRepo {
       );
       // Clean up legacy oversized SharedPreferences blob once migrated to Drift.
       await CacheHelper.removeData(key: _legacyRecipesDiskCacheKey);
+      await CacheHelper.removeData(key: _legacyRecipesLastSyncKey);
     } catch (_) {
       // Non-fatal: in-memory cache still works
     }

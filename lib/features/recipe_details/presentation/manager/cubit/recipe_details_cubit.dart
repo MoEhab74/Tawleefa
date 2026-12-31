@@ -37,16 +37,23 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
 
   bool _userToggledFavoriteDuringLoad = false;
   bool _allowSidePairings = true;
+  MealType? _mealType;
+
+  MealType? get mealType => _mealType;
 
   Future<void> loadRecipe(
     RecipeModel recipe, {
     bool preserveServings = false,
     bool? initialIsFavorite,
     bool? showSidePairings,
+    MealType? mealType,
   }) async {
     _userToggledFavoriteDuringLoad = false;
     if (showSidePairings != null) {
       _allowSidePairings = showSidePairings;
+    }
+    if (mealType != null) {
+      _mealType = mealType;
     }
 
     // Phase 0 (0ms synchronous hydration): populate favorite status, servings,
@@ -309,7 +316,11 @@ class RecipeDetailsCubit extends Cubit<RecipeDetailsState> {
       clearFeedback: true,
     ));
 
-    final result = await recipeDetailsRepo.logMealCookedToday(recipe.id);
+    final result = await recipeDetailsRepo.logMealCookedToday(
+      recipe.id,
+      mealType: _mealType,
+      recipe: recipe,
+    );
     if (isClosed) return false;
 
     return result.fold(

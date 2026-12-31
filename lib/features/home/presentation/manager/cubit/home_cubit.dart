@@ -28,7 +28,7 @@ class HomeCubit extends Cubit<HomeState> {
   late final StreamSubscription<FavoriteChangeEvent> _favoritesSub;
   late final StreamSubscription<void> _pantrySub;
   late final StreamSubscription<HouseholdModel> _householdSub;
-  late final StreamSubscription<String> _mealLoggedSub;
+  late final StreamSubscription<MealLoggedEvent> _mealLoggedSub;
   late final StreamSubscription<List<RecipeModel>> _recipesCatalogSub;
   late final StreamSubscription<void> _votingShuffleSub;
   final NotificationSchedulerService notificationScheduler;
@@ -187,19 +187,33 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
-  void _onMealLogged(String recipeId) {
+  void _onMealLogged(MealLoggedEvent event) {
     if (isClosed) return;
+    final recipeId = event.recipeId;
     final updatedMealIds = Set<String>.of(state.recentMealLogIds)
       ..add(recipeId);
     final updatedHistory = [
       MealLogSummary(recipeId: recipeId, cookedAt: DateTime.now()),
       ...state.mealHistory,
     ];
+    final cookedRecipe = event.recipe ??
+        state.allRecipes
+            .where((r) => r.id == recipeId)
+            .cast<RecipeModel?>()
+            .firstOrNull;
     if (state.allRecipes.isEmpty) {
       emit(state.copyWith(
         recentMealLogIds: updatedMealIds,
         mealHistory: updatedHistory,
       ));
+      if (cookedRecipe != null) {
+        unawaited(
+          notificationScheduler.markRecipeCooked(
+            cookedRecipe,
+            mealType: event.mealType,
+          ),
+        );
+      }
       return;
     }
 
@@ -227,13 +241,12 @@ class HomeCubit extends Cubit<HomeState> {
       currentOffset: 0,
     ));
 
-    final cookedRecipe = state.allRecipes
-        .where((r) => r.id == recipeId)
-        .cast<RecipeModel?>()
-        .firstOrNull;
     unawaited(() async {
       if (cookedRecipe != null) {
-        await notificationScheduler.markRecipeCooked(cookedRecipe);
+        await notificationScheduler.markRecipeCooked(
+          cookedRecipe,
+          mealType: event.mealType,
+        );
       }
       await notificationScheduler.syncAll(
         household: household,

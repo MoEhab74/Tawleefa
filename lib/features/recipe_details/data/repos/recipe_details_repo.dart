@@ -1,10 +1,24 @@
 import 'package:dartz/dartz.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
+import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/recipe_details/data/models/cooking_note_model.dart';
 
+class MealLoggedEvent {
+  final String recipeId;
+  final MealType? mealType;
+  final RecipeModel? recipe;
+
+  const MealLoggedEvent({
+    required this.recipeId,
+    this.mealType,
+    this.recipe,
+  });
+}
+
 abstract class RecipeDetailsRepo {
-  /// Emits the `recipeId` whenever a meal is logged as cooked today.
-  Stream<String> get onMealLogged;
+  /// Emits a [MealLoggedEvent] whenever a meal is logged as cooked today.
+  Stream<MealLoggedEvent> get onMealLogged;
 
   /// Emits whenever a cooking note is added or deleted so badges stay in sync.
   Stream<void> get onNotesChanged;
@@ -25,5 +39,13 @@ abstract class RecipeDetailsRepo {
 
   Future<Either<ErrorModel, bool>> isCookedToday(String recipeId);
 
-  Future<Either<ErrorModel, void>> logMealCookedToday(String recipeId);
+  Future<Either<ErrorModel, void>> logMealCookedToday(
+    String recipeId, {
+    MealType? mealType,
+    RecipeModel? recipe,
+  });
+
+  /// Removes [recipeId] from today's in-memory cooked cache when a user
+  /// deletes a meal log from Meal History.
+  void clearCookedTodayCacheFor(String recipeId);
 }

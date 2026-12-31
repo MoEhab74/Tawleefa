@@ -6,6 +6,7 @@ import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/features/home/data/models/recommended_recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/recipe_details/presentation/widgets/recipe_open_container.dart';
 
 class RecipeSidePairingsSection extends StatelessWidget {
@@ -74,6 +75,8 @@ class RecipeSidePairingsSection extends StatelessWidget {
                   width: 152.w,
                   child: RecipeOpenContainer(
                     recipe: recipe,
+                    mealType: MealType.side,
+                    showSidePairings: false,
                     heroTag: sideHeroTag,
                     closedBuilder: (openContainer) => InkWell(
                       onTap: openContainer,

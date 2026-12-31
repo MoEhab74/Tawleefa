@@ -21,6 +21,7 @@ import 'package:tadbirrah/features/kitchen/data/models/pantry_item_model.dart';
     'supabase/seeds/batch_02_catalog_expansion.sql',
     'supabase/seeds/batch_03_meal_types.sql',
     'supabase/seeds/batch_04_side_dishes.sql',
+    'supabase/seeds/batch_05_meal_types_refinement.sql',
   ];
 
   final ingByName = <String, IngredientModel>{};
@@ -583,13 +584,77 @@ void main() {
       realRecipes = loaded.recipes;
     });
 
-    test('loads exact 180 ingredients and 180 recipes from SQL seeds', () {
+    test('loads exact 180 ingredients and 180 recipes from SQL seeds with strict lunch/side separation', () {
       expect(realIngredients.length, 180);
       expect(realRecipes.length, 180);
       final sideCount = realRecipes.where((r) => r.isSideDish).length;
-      expect(sideCount, 38);
+      expect(sideCount, 33);
       final lunchCount = realRecipes.where((r) => r.isMainLunch).length;
-      expect(lunchCount, greaterThan(120));
+      expect(lunchCount, greaterThan(115));
+
+      // No recipe may carry both 'lunch' and 'side' simultaneously
+      final ambiguous =
+          realRecipes.where((r) => r.isMainLunch && r.isSideDish).toList();
+      expect(
+        ambiguous.map((r) => r.nameAr).toList(),
+        isEmpty,
+        reason: 'Recipes must not be tagged with both lunch and side',
+      );
+
+      // Side dishes & dips like Bissara must NEVER appear in Lunch
+      const mustBeSidesNotLunch = [
+        'بصارة مصرية بالتقلية',
+        'شوربة عدس أصفر بالشعرية',
+        'فتة باذنجان بالزبادي والطحينة والعيش المحمص',
+        'برغل مفلفل بالطماطم والبصل مع زبادي بالخيار',
+        'قرنبيط مقلي مقرمش مع سلطة وعيش بلدي',
+        'مسقعة بلدي بالصلصة والخل والتوم',
+      ];
+      for (final name in mustBeSidesNotLunch) {
+        final rec = realRecipes.firstWhere((r) => r.nameAr == name);
+        expect(rec.isSideDish, isTrue, reason: '$name should be a side dish');
+        expect(rec.isMainLunch, isFalse,
+            reason: '$name must NOT appear in main lunch');
+      }
+
+      // Hearty baked trays & wings+fries must be main lunches with 3 side pairings
+      const mustBeMainLunchNotSide = [
+        'صينية جلاش باللحمة المفرومة',
+        'صينية جلاش بالفراخ والجبنة',
+        'صينية رقاق باللحمة المفرومة والشوربة',
+        'صينية كبيبة بالبرغل واللحمة المفرومة في الفرن',
+        'أجنحة فراخ مشوية بصوص الباربكيو والعسل',
+      ];
+      for (final name in mustBeMainLunchNotSide) {
+        final rec = realRecipes.firstWhere((r) => r.nameAr == name);
+        expect(rec.isMainLunch, isTrue, reason: '$name should be main lunch');
+        expect(rec.isSideDish, isFalse,
+            reason: '$name must NOT be tagged as side');
+        final sides = engine.recommendSidePairings(
+          mainRecipe: rec,
+          allRecipes: realRecipes,
+          household: defaultHousehold,
+          pantryItems: const [],
+          maxResults: 3,
+          now: fixedMonday,
+        );
+        expect(sides.length, 3,
+            reason: 'Main lunch "$name" should get 3 side pairings');
+        if (name.contains('أجنحة')) {
+          expect(
+            sides.any((s) => s.recipe.nameAr.contains('بطاطس')),
+            isFalse,
+            reason: 'BBQ wings with fries must not be paired with potato wedges',
+          );
+        }
+        if (name.contains('كبيبة')) {
+          expect(
+            sides.any((s) => s.recipe.nameAr.contains('برغل مفلفل')),
+            isFalse,
+            reason: 'Bulgur kibbeh must not be paired with bulgur pilaf',
+          );
+        }
+      }
     });
 
     test(

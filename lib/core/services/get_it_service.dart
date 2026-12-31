@@ -263,6 +263,7 @@ Future<void> setupGetIt() async {
       mealHistoryRepo: getIt<MealHistoryRepo>(),
       householdRepo: getIt<HouseholdRepo>(),
       recipeDetailsRepo: getIt<RecipeDetailsRepo>(),
+      notificationScheduler: getIt<NotificationSchedulerService>(),
     ),
   );
 

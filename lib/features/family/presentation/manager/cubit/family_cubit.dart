@@ -63,6 +63,11 @@ class FamilyCubit extends Cubit<FamilyState> {
   int _shuffleSeed = 0;
   int _totalEligibleCount = 0;
 
+  MealType get activeVotingMealType =>
+      _activeSuggestionsStore.current.hasSuggestions
+          ? _activeSuggestionsStore.current.mealType
+          : MealType.defaultForTime(DateTime.now());
+
   void _onHomeSuggestionsUpdated(ActiveSuggestionsSnapshot snapshot) {
     if (isClosed || !snapshot.hasSuggestions) return;
     _totalEligibleCount = snapshot.totalEligibleCount;

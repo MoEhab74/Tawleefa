@@ -469,6 +469,16 @@ abstract class LocaleKeys {
       'notifications.cooked_today_title';
   static const notificationsCookedTodaySubtitle =
       'notifications.cooked_today_subtitle';
+  static const notificationsCookedTodayBreakfastSubtitle =
+      'notifications.cooked_today_breakfast_subtitle';
+  static const notificationsCookedTodayDinnerSubtitle =
+      'notifications.cooked_today_dinner_subtitle';
+  static const notificationsCookedTodaySideSubtitle =
+      'notifications.cooked_today_side_subtitle';
+  static const notificationsCookedTodayMultiLunchDone =
+      'notifications.cooked_today_multi_lunch_done';
+  static const notificationsCookedTodayMultiLunchPending =
+      'notifications.cooked_today_multi_lunch_pending';
   static const notificationsLeftoverExpiringHint =
       'notifications.leftover_expiring_hint';
   static const notificationsRescueForTomorrow =

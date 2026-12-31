@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tadbirrah/core/errors/errors/error_model.dart';
+import 'package:tadbirrah/features/home/data/models/recipe_model.dart';
+import 'package:tadbirrah/features/home/data/services/recommendation/recommendation_context.dart';
 import 'package:tadbirrah/features/recipe_details/data/models/cooking_note_model.dart';
 import 'package:tadbirrah/features/recipe_details/data/repos/recipe_details_repo.dart';
 
 class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
   final SupabaseClient supabaseClient;
-  final _mealLoggedController = StreamController<String>.broadcast();
+  final _mealLoggedController = StreamController<MealLoggedEvent>.broadcast();
   final _notesChangedController = StreamController<void>.broadcast();
 
   String? _cachedNoteIdsUserId;
@@ -34,7 +36,7 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
   RecipeDetailsRepoImpl({required this.supabaseClient});
 
   @override
-  Stream<String> get onMealLogged => _mealLoggedController.stream;
+  Stream<MealLoggedEvent> get onMealLogged => _mealLoggedController.stream;
 
   @override
   Stream<void> get onNotesChanged => _notesChangedController.stream;
@@ -269,7 +271,11 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
   }
 
   @override
-  Future<Either<ErrorModel, void>> logMealCookedToday(String recipeId) async {
+  Future<Either<ErrorModel, void>> logMealCookedToday(
+    String recipeId, {
+    MealType? mealType,
+    RecipeModel? recipe,
+  }) async {
     try {
       final userId = _userId;
       if (userId == null) {
@@ -291,7 +297,13 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
         _cookedTodayRecipeIds = {recipeId};
       }
 
-      _mealLoggedController.add(recipeId);
+      _mealLoggedController.add(
+        MealLoggedEvent(
+          recipeId: recipeId,
+          mealType: mealType,
+          recipe: recipe,
+        ),
+      );
       return const Right(null);
     } on PostgrestException catch (e) {
       return Left(ErrorModel(errorMessage: e.message));
@@ -300,5 +312,10 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
         ErrorModel(errorMessage: 'تعذر تسجيل الوجبة، تأكد من الاتصال بالإنترنت.'),
       );
     }
+  }
+
+  @override
+  void clearCookedTodayCacheFor(String recipeId) {
+    _cookedTodayRecipeIds?.remove(recipeId);
   }
 }
