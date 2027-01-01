@@ -440,5 +440,109 @@ void main() {
       expect(snap.hasCookedLunchToday, isFalse);
       expect(snap.todayTopPick?.recipe.id, roastChicken.id);
     });
+
+    test(
+        'future-day daily lunch notifications NEVER rescue an ingredient that expires before that target day',
+        () async {
+      final chickenThighs = ing('chicken_thighs', 'أوراك فراخ', price: 120);
+      final pasta = ing('pasta', 'مكرونة', price: 25);
+
+      final chickenTray = makeRecipe(
+        id: 'r_chicken_tray',
+        name: 'صينية بطاطس بالفراخ والرز بالشعرية',
+        mealTypes: const ['lunch'],
+        ingredient: chickenThighs,
+        category: 'فراخ',
+      );
+      final redPasta = makeRecipe(
+        id: 'r_pasta',
+        name: 'مكرونة بالصلصة',
+        mealTypes: const ['lunch'],
+        ingredient: pasta,
+        category: 'اقتصادي',
+      );
+
+      // Chicken thighs expire TODAY (May 11) — still rescueable today, EXPIRED on May 12+
+      final expiringTodayChicken = PantryItemModel(
+        id: 'p_chicken_today',
+        householdId: 'h1',
+        ingredientId: chickenThighs.id,
+        quantity: 1,
+        unit: 'كيلو',
+        expiryDate: DateTime(2026, 5, 11),
+        ingredient: chickenThighs,
+      );
+
+      await scheduler.syncAll(
+        household: household,
+        allRecipes: [chickenTray, redPasta],
+        pantryItems: [expiringTodayChicken],
+        recentMealLogRecipeIds: const {},
+      );
+
+      final dailyCalls =
+          fakeLocal.scheduled.where((c) => !c.isExpiryChannel).toList();
+      expect(dailyCalls.length, greaterThanOrEqualTo(2));
+
+      // Day 0 (May 11): chicken expires today -> rescuing it is valid!
+      final todayCall = dailyCalls.firstWhere(
+        (c) => c.scheduledDate == DateTime(2026, 5, 11, 11, 0),
+      );
+      expect(todayCall.body, contains('أوراك فراخ'));
+
+      // Day 1+ (May 12 onwards): chicken is EXPIRED -> MUST NEVER say "rescue" or mention chicken rescue!
+      final futureCalls = dailyCalls
+          .where((c) => c.scheduledDate.isAfter(DateTime(2026, 5, 11, 23, 59)))
+          .toList();
+      expect(futureCalls, isNotEmpty);
+      for (final call in futureCalls) {
+        expect(
+          call.body.contains('أوراك فراخ'),
+          isFalse,
+          reason:
+              'Notification on ${call.scheduledDate} must not rescue expired chicken thighs: ${call.body}',
+        );
+        expect(
+          call.body.contains('هتنقذ بيها'),
+          isFalse,
+          reason:
+              'Notification on ${call.scheduledDate} must not show rescue copy for expired item: ${call.body}',
+        );
+      }
+    });
+
+    test(
+        'already-expired ingredient never gets a rescue recipe or rescue notification',
+        () async {
+      final expiredChicken = PantryItemModel(
+        id: 'p_chicken_expired',
+        householdId: 'h1',
+        ingredientId: chicken.id,
+        quantity: 1,
+        unit: 'كيلو',
+        expiryDate: DateTime(2026, 5, 10), // Yesterday!
+        ingredient: chicken,
+      );
+
+      await scheduler.syncAll(
+        household: household,
+        allRecipes: [roastChicken, eggah],
+        pantryItems: [expiredChicken],
+        recentMealLogRecipeIds: const {},
+      );
+
+      final snap = scheduler.snapshotNotifier.value;
+      // Expired alert exists in Notification Center (to remind user to check kitchen)
+      // but has NO rescue recipe!
+      expect(snap.expiryAlerts.length, 1);
+      expect(snap.expiryAlerts.first.item.isExpiredAt(currentTime), isTrue);
+      expect(snap.expiryAlerts.first.rescueRecipe, isNull);
+
+      // No scheduled OS notifications (daily or expiry) mention rescuing expired chicken
+      for (final call in fakeLocal.scheduled) {
+        expect(call.body.contains('هتنقذ بيها'), isFalse);
+        expect(call.isExpiryChannel, isFalse);
+      }
+    });
   });
 }

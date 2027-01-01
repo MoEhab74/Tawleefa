@@ -48,7 +48,9 @@ class HomeView extends StatelessWidget {
     final _ = context.locale;
     final cubit = context.read<HomeCubit>();
 
-    return Scaffold(
+    return _HomeDayRolloverWatcher(
+      onResume: cubit.refreshIfDayChanged,
+      child: Scaffold(
       body: SafeArea(
         bottom: false,
         child: BlocConsumer<HomeCubit, HomeState>(
@@ -226,7 +228,7 @@ class HomeView extends StatelessWidget {
                             ),
                             const AppSizedBox(height: 16),
                             HomeKitchenPreviewCard(
-                              totalPantryItems: state.pantryItems.length,
+                              totalPantryItems: state.usablePantryItems.length,
                               previewItems: state.previewPantryLabels,
                               onOpenKitchenTap: () =>
                                   context.go(AppRoutes.kitchen),
@@ -253,8 +255,42 @@ class HomeView extends StatelessWidget {
           },
         ),
       ),
+      ),
     );
   }
+}
+
+class _HomeDayRolloverWatcher extends StatefulWidget {
+  const _HomeDayRolloverWatcher({
+    required this.onResume,
+    required this.child,
+  });
+
+  final VoidCallback onResume;
+  final Widget child;
+
+  @override
+  State<_HomeDayRolloverWatcher> createState() =>
+      _HomeDayRolloverWatcherState();
+}
+
+class _HomeDayRolloverWatcherState extends State<_HomeDayRolloverWatcher> {
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(onResume: widget.onResume);
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _RecipesCarousel extends StatefulWidget {

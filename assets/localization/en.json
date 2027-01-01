@@ -158,6 +158,8 @@
     "all": "All",
     "offline_title": "No internet connection",
     "offline_default_subtitle": "Check your Wi-Fi or mobile data and try again.",
+    "offline_banner": "You're offline • Changes are saved & will sync automatically",
+    "back_online_banner": "Back online ✓",
     "retry": "Try Again"
   },
   "favorites": {
@@ -432,6 +434,7 @@
     "reminder_paused_hint": "Enable notifications in Family settings to get daily meal picks",
     "manage_settings": "Change time",
     "expiry_section_title": "Ingredients to rescue ({count})",
+    "expired_section_title": "Expired ingredients ({count})",
     "expiry_expired": "Expired",
     "expiry_today": "Expires today",
     "expiry_tomorrow": "1 day left",

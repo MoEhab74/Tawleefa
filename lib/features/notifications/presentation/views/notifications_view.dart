@@ -105,90 +105,136 @@ class NotificationsView extends StatelessWidget {
                   ),
                   const AppSizedBox(height: 20),
 
-                  // 3. Expiring Pantry Alerts (or All Clear)
+                  // 3. Expiring Pantry Alerts & Expired Items (separated clearly)
                   if (snapshot.expiryAlerts.isNotEmpty) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          LocaleKeys.notificationsExpirySectionTitle.tr(
-                            namedArgs: {
-                              'count': '${snapshot.expiryAlerts.length}',
-                            },
-                          ),
-                          style: AppTextStyles.semiBold16.copyWith(
-                            color: context.textPrimary,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: scheduler.dismissAllExpiryAlerts,
-                          style: TextButton.styleFrom(
-                            foregroundColor: context.textSecondary,
-                            padding: EdgeInsetsDirectional.symmetric(
-                              horizontal: 8.w,
-                              vertical: 4.h,
+                    Builder(
+                      builder: (context) {
+                        final expiringSoonAlerts = snapshot.expiryAlerts
+                            .where((a) => !a.item.isExpired)
+                            .toList();
+                        final expiredAlerts = snapshot.expiryAlerts
+                            .where((a) => a.item.isExpired)
+                            .toList();
+
+                        Widget buildAlertTile(ExpiryRescueAlert alert) {
+                          return Padding(
+                            padding: EdgeInsetsDirectional.only(bottom: 10.h),
+                            child: Dismissible(
+                              key: ValueKey(
+                                'expiry_${alert.item.id}_${alert.item.expiryDate?.toIso8601String()}',
+                              ),
+                              direction: DismissDirection.endToStart,
+                              onDismissed: (_) =>
+                                  scheduler.dismissExpiryAlert(alert.item),
+                              background: Container(
+                                alignment: AlignmentDirectional.centerEnd,
+                                padding: EdgeInsetsDirectional.only(end: 20.w),
+                                decoration: BoxDecoration(
+                                  color: context.oliveBadgeBg,
+                                  borderRadius: BorderRadius.circular(18.r),
+                                ),
+                                child: Icon(
+                                  Icons.done_rounded,
+                                  size: 22.sp,
+                                  color: context.oliveBadgeText,
+                                ),
+                              ),
+                              child: ExpiryAlertTile(
+                                alert: alert,
+                                cookedToday: snapshot.hasCookedLunchToday,
+                                onDismiss: () =>
+                                    scheduler.dismissExpiryAlert(alert.item),
+                                onTap: () {
+                                  final cookedLunchToday =
+                                      snapshot.hasCookedLunchToday;
+                                  final isPostLunchToday = cookedLunchToday &&
+                                      !alert.item.isExpired &&
+                                      alert.item.isExpiringToday;
+                                  final rescue = alert.rescueRecipe;
+                                  if (!alert.item.isExpired &&
+                                      !isPostLunchToday &&
+                                      rescue != null) {
+                                    context.push(
+                                      AppRoutes.recipeDetails,
+                                      extra: rescue.recipe,
+                                    );
+                                  } else {
+                                    Navigator.of(context).pop();
+                                    context.go(AppRoutes.kitchen);
+                                  }
+                                },
+                              ),
                             ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            LocaleKeys.notificationsDismissAll.tr(),
-                            style: AppTextStyles.semiBold12.copyWith(
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const AppSizedBox(height: 10),
-                    ...snapshot.expiryAlerts.map(
-                      (alert) => Padding(
-                        padding: EdgeInsetsDirectional.only(bottom: 10.h),
-                        child: Dismissible(
-                          key: ValueKey(
-                            'expiry_${alert.item.id}_${alert.item.expiryDate?.toIso8601String()}',
-                          ),
-                          direction: DismissDirection.endToStart,
-                          onDismissed: (_) =>
-                              scheduler.dismissExpiryAlert(alert.item),
-                          background: Container(
-                            alignment: AlignmentDirectional.centerEnd,
-                            padding: EdgeInsetsDirectional.only(end: 20.w),
-                            decoration: BoxDecoration(
-                              color: context.oliveBadgeBg,
-                              borderRadius: BorderRadius.circular(18.r),
-                            ),
-                            child: Icon(
-                              Icons.done_rounded,
-                              size: 22.sp,
-                              color: context.oliveBadgeText,
-                            ),
-                          ),
-                          child: ExpiryAlertTile(
-                            alert: alert,
-                            cookedToday: snapshot.hasCookedLunchToday,
-                            onDismiss: () =>
-                                scheduler.dismissExpiryAlert(alert.item),
-                            onTap: () {
-                              final cookedLunchToday =
-                                  snapshot.hasCookedLunchToday;
-                              final isPostLunchToday = cookedLunchToday &&
-                                  !alert.item.isExpired &&
-                                  alert.item.isExpiringToday;
-                              final rescue = alert.rescueRecipe;
-                              if (!isPostLunchToday && rescue != null) {
-                                context.push(
-                                  AppRoutes.recipeDetails,
-                                  extra: rescue.recipe,
-                                );
-                              } else {
-                                Navigator.of(context).pop();
-                                context.go(AppRoutes.kitchen);
-                              }
-                            },
-                          ),
-                        ),
-                      ),
+                          );
+                        }
+
+                        var dismissAllShown = false;
+                        Widget buildHeader(String title) {
+                          final showClearAll = !dismissAllShown;
+                          dismissAllShown = true;
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                title,
+                                style: AppTextStyles.semiBold16.copyWith(
+                                  color: context.textPrimary,
+                                ),
+                              ),
+                              if (showClearAll)
+                                TextButton(
+                                  onPressed: scheduler.dismissAllExpiryAlerts,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: context.textSecondary,
+                                    padding: EdgeInsetsDirectional.symmetric(
+                                      horizontal: 8.w,
+                                      vertical: 4.h,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(
+                                    LocaleKeys.notificationsDismissAll.tr(),
+                                    style: AppTextStyles.semiBold12.copyWith(
+                                      color: context.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (expiringSoonAlerts.isNotEmpty) ...[
+                              buildHeader(
+                                LocaleKeys.notificationsExpirySectionTitle.tr(
+                                  namedArgs: {
+                                    'count': '${expiringSoonAlerts.length}',
+                                  },
+                                ),
+                              ),
+                              const AppSizedBox(height: 10),
+                              ...expiringSoonAlerts.map(buildAlertTile),
+                            ],
+                            if (expiredAlerts.isNotEmpty) ...[
+                              if (expiringSoonAlerts.isNotEmpty)
+                                const AppSizedBox(height: 10),
+                              buildHeader(
+                                LocaleKeys.notificationsExpiredSectionTitle.tr(
+                                  namedArgs: {
+                                    'count': '${expiredAlerts.length}',
+                                  },
+                                ),
+                              ),
+                              const AppSizedBox(height: 10),
+                              ...expiredAlerts.map(buildAlertTile),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ] else if (snapshot.leftoverExpiringTodayItems.isEmpty) ...[
                     const AllClearBanner(),

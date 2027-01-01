@@ -165,6 +165,8 @@ abstract class LocaleKeys {
   static const commonAll = 'common.all';
   static const commonOfflineTitle = 'common.offline_title';
   static const commonOfflineDefaultSubtitle = 'common.offline_default_subtitle';
+  static const commonOfflineBanner = 'common.offline_banner';
+  static const commonBackOnlineBanner = 'common.back_online_banner';
   static const commonRetry = 'common.retry';
 
   // Favorites feature keys
@@ -452,6 +454,8 @@ abstract class LocaleKeys {
   static const notificationsManageSettings = 'notifications.manage_settings';
   static const notificationsExpirySectionTitle =
       'notifications.expiry_section_title';
+  static const notificationsExpiredSectionTitle =
+      'notifications.expired_section_title';
   static const notificationsExpiryExpired = 'notifications.expiry_expired';
   static const notificationsExpiryToday = 'notifications.expiry_today';
   static const notificationsExpiryTomorrow = 'notifications.expiry_tomorrow';

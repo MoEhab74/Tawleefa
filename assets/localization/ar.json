@@ -158,6 +158,8 @@
     "all": "الكل",
     "offline_title": "مفيش اتصال بالإنترنت",
     "offline_default_subtitle": "تأكدي من الواي فاي أو باقة الموبايل وجربي تاني.",
+    "offline_banner": "بدون إنترنت • تعديلاتك بتتحفظ وهتتزامن تلقائياً",
+    "back_online_banner": "تم استعادة الاتصال ✓",
     "retry": "إعادة المحاولة"
   },
   "favorites": {
@@ -432,6 +434,7 @@
     "reminder_paused_hint": "فعّل الإشعارات من إعدادات العيلة عشان نرشحلك غدا كل يوم",
     "manage_settings": "تعديل الوقت",
     "expiry_section_title": "مكونات محتاجة إنقاذ ({count})",
+    "expired_section_title": "مكونات منتهية الصلاحية ({count})",
     "expiry_expired": "منتهي الصلاحية",
     "expiry_today": "ينتهي النهارده",
     "expiry_tomorrow": "فاضل يوم واحد",

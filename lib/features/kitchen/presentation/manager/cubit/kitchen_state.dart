@@ -65,10 +65,10 @@ class KitchenState {
     return counts;
   }
 
-  /// Helper for Smart Merge preview in Bottom Sheet
+  /// Helper for Smart Merge preview in Bottom Sheet (never merges into expired items).
   PantryItemModel? findExistingByIngredientId(String ingredientId) {
     for (final item in pantryItems) {
-      if (item.ingredientId == ingredientId) return item;
+      if (item.ingredientId == ingredientId && !item.isExpired) return item;
     }
     return null;
   }

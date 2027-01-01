@@ -36,9 +36,10 @@ class KitchenIngredientCard extends StatelessWidget {
   int? get _daysUntilExpiry {
     if (expiryDate == null) return null;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final exp = DateTime(expiryDate!.year, expiryDate!.month, expiryDate!.day);
-    return exp.difference(today).inDays;
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final expUtc =
+        DateTime.utc(expiryDate!.year, expiryDate!.month, expiryDate!.day);
+    return expUtc.difference(todayUtc).inDays;
   }
 
   @override

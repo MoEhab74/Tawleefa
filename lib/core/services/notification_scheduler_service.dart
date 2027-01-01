@@ -492,10 +492,14 @@ class NotificationSchedulerService {
     // 4. نمسح الجدول القديم عشان ميبقاش فيه إشعارات لمكونات اتمسحت أو وقت قديم
     await _localNotifications.cancelAll();
 
-    // 5. نجدول تذكير الغدا للـ 7 أيام الجاية (فقط لو طبخ الغداء النهارده وما غيّرش الوقت نبدأ من بكرة)
+    // 5. نجدول تذكير الغدا للـ 7 أيام الجاية مع محاكاة حالة المطبخ والصلاحية لكل يوم
+    // (فقط لو طبخ الغداء النهارده وما غيّرش الوقت نبدأ من بكرة)
     await _scheduleDailyLunchReminders(
       household: household,
-      recommended: freshPool,
+      allRecipes: allRecipes,
+      pantryItems: pantryItems,
+      recentMealLogRecipeIds: recentMealLogRecipeIds,
+      todayRecommended: freshPool,
       cookedLunchToday: cookedLunchTodayFlag,
     );
 
@@ -529,13 +533,16 @@ class NotificationSchedulerService {
     await _localNotifications.cancelAll();
   }
 
-  // جدولة إشعارات الغدا اليومية بناءً على أفضل الوصفات الموصى بها
+  // جدولة إشعارات الغدا اليومية بناءً على حالة المطبخ والصلاحية في كل يوم مستقبلي على حدة
   Future<void> _scheduleDailyLunchReminders({
     required HouseholdModel household,
-    required List<RecommendedRecipeModel> recommended,
+    required List<RecipeModel> allRecipes,
+    required List<PantryItemModel> pantryItems,
+    required Set<String> recentMealLogRecipeIds,
+    required List<RecommendedRecipeModel> todayRecommended,
     required bool cookedLunchToday,
   }) async {
-    if (recommended.isEmpty) return;
+    if (allRecipes.isEmpty) return;
 
     final (hour, minute) = _parseReminderTime(household.reminderTime);
     final now = _now();
@@ -546,19 +553,50 @@ class NotificationSchedulerService {
     final startOffset =
         (!cookedLunchToday && todayAtReminder.isAfter(now)) ? 0 : 1;
 
-    final picks = recommended.take(_daysToSchedule).toList();
+    final pickedRecipeIds = <String>{};
 
-    for (var i = 0; i < picks.length; i++) {
-      final rec = picks[i];
-      final recipe = rec.recipe;
+    for (var i = 0; i < _daysToSchedule; i++) {
+      final dayOffset = startOffset + i;
       final targetDate = DateTime(
         now.year,
         now.month,
-        now.day + startOffset + i,
+        now.day + dayOffset,
         hour,
         minute,
       );
 
+      // Re-evaluate pantry availability & expiry AS OF targetDate so an item
+      // that expires before targetDate is NEVER promoted as "rescue before it
+      // spoils" in a future day's scheduled lunch notification.
+      final List<RecommendedRecipeModel> dayPool;
+      if (dayOffset == 0 && pickedRecipeIds.isEmpty) {
+        dayPool = todayRecommended;
+      } else {
+        final dayRecs = _engine.recommend(
+          allRecipes: allRecipes,
+          household: household,
+          pantryItems: pantryItems,
+          recentMealLogRecipeIds: recentMealLogRecipeIds,
+          recentlyShownRecipeIds: pickedRecipeIds,
+          mealType: MealType.lunch,
+          shuffleSeed: i,
+          now: targetDate,
+        );
+        final nonRecent = dayRecs
+            .where((r) => !recentMealLogRecipeIds.contains(r.recipe.id))
+            .toList();
+        dayPool = nonRecent.isNotEmpty ? nonRecent : dayRecs;
+      }
+
+      if (dayPool.isEmpty) continue;
+
+      final rec = dayPool.firstWhere(
+        (r) => !pickedRecipeIds.contains(r.recipe.id),
+        orElse: () => dayPool.first,
+      );
+      pickedRecipeIds.add(rec.recipe.id);
+
+      final recipe = rec.recipe;
       final title = 'اقتراح غدا النهارده: ${recipe.nameAr} 🍲';
       final body = _buildDailyBody(rec);
 

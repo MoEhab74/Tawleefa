@@ -198,11 +198,13 @@ class KitchenRepoImpl implements KitchenRepo {
     // Ensure tiny quantities (e.g. 0.03 kg garlic) don't appear as 0.0
     final safeQuantity = quantity < 0.1 ? 0.1 : quantity;
 
-    // Smart merge: if this ingredient is already in the pantry, increase its quantity
-    // instead of creating a duplicate row.
+    // Smart merge: if a non-expired batch of this ingredient is already in the
+    // pantry, increase its quantity instead of creating a duplicate row.
+    // Never merge fresh groceries into an already-expired row.
     final cachedPantry = cachedPantryItemsSync ?? await getCachedPantryItems();
-    final existingIndex =
-        cachedPantry.indexWhere((e) => e.ingredientId == ingredientId);
+    final existingIndex = cachedPantry.indexWhere(
+      (e) => e.ingredientId == ingredientId && !e.isExpired,
+    );
     if (existingIndex != -1) {
       final existing = cachedPantry[existingIndex];
       final addedInExistingUnit = convertPantryQuantity(
@@ -300,7 +302,9 @@ class KitchenRepoImpl implements KitchenRepo {
     final cachedPantry = cachedPantryItemsSync ?? await getCachedPantryItems();
     final existingByIngredient = <String, PantryItemModel>{
       for (final item in cachedPantry)
-        if (item.ingredientId != null && item.ingredientId!.isNotEmpty)
+        if (item.ingredientId != null &&
+            item.ingredientId!.isNotEmpty &&
+            !item.isExpired)
           item.ingredientId!: item,
     };
 

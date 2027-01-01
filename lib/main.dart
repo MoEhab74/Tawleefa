@@ -25,6 +25,7 @@ import 'core/routing/app_router.dart';
 import 'core/services/get_it_service.dart';
 import 'core/theme/themes/app_themes.dart';
 import 'core/utils/app_strings.dart';
+import 'core/widgets/connectivity_banner.dart';
 
 void main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -125,6 +126,9 @@ class TadbirrahApp extends StatelessWidget {
                 darkTheme: AppThemes.dark,
                 themeMode: state,
                 routerConfig: AppRouter.router,
+                builder: (context, routerChild) => ConnectivityBanner(
+                  child: routerChild ?? const SizedBox.shrink(),
+                ),
               );
             },
           ),

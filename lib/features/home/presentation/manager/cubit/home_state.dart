@@ -64,9 +64,13 @@ class HomeState {
     );
   }
 
-  /// First 4 pantry items formatted for the "مطبخك فيه إيه؟" card
+  /// Non-expired pantry items currently usable for cooking & recommendations.
+  List<PantryItemModel> get usablePantryItems =>
+      pantryItems.where((item) => !item.isExpired).toList();
+
+  /// First 4 usable (non-expired) pantry items formatted for the "مطبخك فيه إيه؟" card
   List<String> get previewPantryLabels {
-    return pantryItems
+    return usablePantryItems
         .take(4)
         .map((item) => '${item.displayName} (${item.formattedQuantity})')
         .toList();

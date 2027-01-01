@@ -33,6 +33,12 @@ class HomeCubit extends Cubit<HomeState> {
   late final StreamSubscription<void> _votingShuffleSub;
   final NotificationSchedulerService notificationScheduler;
   final LocalNotificationService localNotifications;
+  String _lastComputedDateIso = _todayIso();
+
+  static String _todayIso([DateTime? reference]) {
+    final now = reference ?? DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
 
   HomeCubit({
     required this.homeRepo,
@@ -123,6 +129,7 @@ class HomeCubit extends Cubit<HomeState> {
     MealType? mealType,
     double? budgetOverride,
   }) {
+    _lastComputedDateIso = _todayIso();
     return recommendationEngine.recommend(
       allRecipes: allRecipes,
       household: household,
@@ -597,6 +604,47 @@ class HomeCubit extends Cubit<HomeState> {
         );
       },
       (_) {},
+    );
+  }
+
+  /// Recomputes recommendations & resyncs notifications if the calendar day
+  /// rolled over while the app stayed alive in the background, ensuring newly
+  /// expired items immediately drop out of suggestions and rescue badges.
+  void refreshIfDayChanged() {
+    final todayIso = _todayIso();
+    if (isClosed || todayIso == _lastComputedDateIso) return;
+    _lastComputedDateIso = todayIso;
+    if (state.allRecipes.isEmpty || state.household == null) return;
+
+    final household = state.household!;
+    final recommendations = _computeRecommendations(
+      allRecipes: state.allRecipes,
+      household: household,
+      pantryItems: state.pantryItems,
+      mealHistory: state.mealHistory,
+      recentMealLogIds: state.recentMealLogIds,
+      favoriteRecipeIds: state.favoriteRecipeIds,
+      skippedRecipeIds: state.skippedRecipeIds,
+      shownRecipeIds: const {},
+      mood: state.selectedMood,
+      shuffleSeed: 0,
+      budgetOverride: state.activeBudget,
+    );
+
+    _emitAndPublish(
+      state.copyWith(
+        recommendedRecipes: recommendations,
+        shownRecipeIds: const {},
+        shuffleSeed: 0,
+        currentOffset: 0,
+      ),
+    );
+
+    _syncNotifications(
+      household: household,
+      allRecipes: state.allRecipes,
+      pantryItems: state.pantryItems,
+      recentMealLogRecipeIds: state.recentMealLogIds,
     );
   }
 
