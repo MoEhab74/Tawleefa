@@ -1,21 +1,18 @@
-import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hugeicons/hugeicons.dart';
-import 'package:pinput/pinput.dart';
 import 'package:tadbirrah/core/functions/animated_snack_bar.dart';
-import 'package:tadbirrah/core/functions/validate_auth_fields.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
-import 'package:tadbirrah/core/widgets/app_buttom.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
-import 'package:tadbirrah/core/widgets/app_text_field_widget.dart';
 import 'package:tadbirrah/features/auth/presentation/manager/cubit/forgot_password_cubit.dart';
+import 'package:tadbirrah/features/auth/presentation/widgets/forgot_password_email_step.dart';
+import 'package:tadbirrah/features/auth/presentation/widgets/forgot_password_new_password_step.dart';
+import 'package:tadbirrah/features/auth/presentation/widgets/forgot_password_otp_step.dart';
 
 class ForgotPasswordView extends StatefulWidget {
   const ForgotPasswordView({super.key});
@@ -32,9 +29,6 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
   final _otpController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
@@ -200,9 +194,37 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                       switchInCurve: Curves.easeOut,
                       switchOutCurve: Curves.easeIn,
                       child: switch (state.step) {
-                        1 => _buildEmailStep(context, state, cubit),
-                        2 => _buildOtpStep(context, state, cubit),
-                        _ => _buildNewPasswordStep(context, state, cubit),
+                        1 => ForgotPasswordEmailStep(
+                            key: const ValueKey('forgot_step_1'),
+                            formKey: _emailFormKey,
+                            emailController: _emailController,
+                            isLoading: state.isLoading,
+                            onSendOtp: () => _onSendOtp(cubit),
+                            onBackToLogin: () => context.pop(),
+                          ),
+                        2 => ForgotPasswordOtpStep(
+                            key: const ValueKey('forgot_step_2'),
+                            email: state.email,
+                            otpController: _otpController,
+                            isLoading: state.isLoading,
+                            canResend: state.canResend,
+                            resendSeconds: state.resendSeconds,
+                            onVerify: (pin) => _onVerifyOtp(cubit, pin),
+                            onResend: () => cubit.resendOtp(
+                              sentMessage:
+                                  LocaleKeys.authResetCodeSentSuccess.tr(),
+                            ),
+                            onChangeEmail: () => cubit.goToStep(1),
+                          ),
+                        _ => ForgotPasswordNewPasswordStep(
+                            key: const ValueKey('forgot_step_3'),
+                            formKey: _passwordFormKey,
+                            passwordController: _passwordController,
+                            confirmPasswordController:
+                                _confirmPasswordController,
+                            isLoading: state.isLoading,
+                            onSavePassword: () => _onSavePassword(cubit),
+                          ),
                       },
                     ),
                   ],
@@ -212,416 +234,6 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildIconBadge(
-    BuildContext context, {
-    required List<List<dynamic>> icon,
-    required Color bgColor,
-    required Color iconColor,
-  }) {
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Container(
-        width: 56.w,
-        height: 56.w,
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(18.r),
-        ),
-        child: Center(
-          child: HugeIcon(
-            icon: icon,
-            size: 26.sp,
-            color: iconColor,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmailStep(
-    BuildContext context,
-    ForgotPasswordState state,
-    ForgotPasswordCubit cubit,
-  ) {
-    return Form(
-      key: _emailFormKey,
-      child: Column(
-        key: const ValueKey('forgot_step_1'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildIconBadge(
-            context,
-            icon: HugeIcons.strokeRoundedKey01,
-            bgColor: context.isDarkMode
-                ? AppColors.primary.withValues(alpha: 0.22)
-                : AppColors.primaryFixed,
-            iconColor: context.accentPrimary,
-          ),
-          const AppSizedBox(height: 16),
-          Text(
-            LocaleKeys.authResetEmailTitle.tr(),
-            style: AppTextStyles.semiBold24.copyWith(
-              color: context.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const AppSizedBox(height: 6),
-          Text(
-            LocaleKeys.authResetEmailSubtitle.tr(),
-            style: AppTextStyles.regular14.copyWith(
-              color: context.textSecondary,
-              height: 1.55,
-            ),
-          ),
-          const AppSizedBox(height: 24),
-          Container(
-            padding: EdgeInsetsDirectional.all(18.r),
-            decoration: BoxDecoration(
-              color: context.cardBg,
-              borderRadius: BorderRadius.circular(22.r),
-              border: Border.all(color: context.cardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  LocaleKeys.authEmailLabel.tr(),
-                  style: AppTextStyles.semiBold12.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-                const AppSizedBox(height: 8),
-                AppTextFormField(
-                  controller: _emailController,
-                  hintText: 'ahmed.family@email.com',
-                  keyboardType: TextInputType.emailAddress,
-                  validator: ValidateAuthFields.validateEmail,
-                ),
-                const AppSizedBox(height: 18),
-                AppButton(
-                  text: LocaleKeys.authResetSendCodeCta.tr(),
-                  isLoading: state.isLoading,
-                  onPressed: () => _onSendOtp(cubit),
-                ),
-              ],
-            ),
-          ),
-          const AppSizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                LocaleKeys.authResetRememberedPrompt.tr(),
-                style: AppTextStyles.regular12.copyWith(
-                  color: context.textSecondary,
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.pop(),
-                child: Text(
-                  LocaleKeys.authResetBackToLogin.tr(),
-                  style: AppTextStyles.semiBold12.copyWith(
-                    color: context.accentPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOtpStep(
-    BuildContext context,
-    ForgotPasswordState state,
-    ForgotPasswordCubit cubit,
-  ) {
-    final defaultPinTheme = PinTheme(
-      width: 46.w,
-      height: 54.h,
-      textStyle: AppTextStyles.semiBold20.copyWith(
-        color: context.textPrimary,
-        fontWeight: FontWeight.w700,
-      ),
-      decoration: BoxDecoration(
-        color: context.scaffoldBg,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: context.cardBorder, width: 1.4),
-      ),
-    );
-
-    final focusedPinTheme = defaultPinTheme.copyWith(
-      decoration: defaultPinTheme.decoration!.copyWith(
-        border: Border.all(color: AppColors.primary, width: 1.8),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.16),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-    );
-
-    final submittedPinTheme = defaultPinTheme.copyWith(
-      decoration: defaultPinTheme.decoration!.copyWith(
-        color: context.softSurface,
-        border: Border.all(color: context.accentSecondary, width: 1.4),
-      ),
-    );
-
-    return Column(
-      key: const ValueKey('forgot_step_2'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildIconBadge(
-          context,
-          icon: HugeIcons.strokeRoundedMailOpen,
-          bgColor: context.oliveBadgeBg,
-          iconColor: context.oliveBadgeText,
-        ),
-        const AppSizedBox(height: 16),
-        Text(
-          LocaleKeys.authResetOtpTitle.tr(),
-          style: AppTextStyles.semiBold24.copyWith(
-            color: context.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const AppSizedBox(height: 6),
-        Text(
-          LocaleKeys.authResetOtpSubtitle.tr(
-            namedArgs: {'email': state.email},
-          ),
-          style: AppTextStyles.regular14.copyWith(
-            color: context.textSecondary,
-            height: 1.55,
-          ),
-        ),
-        const AppSizedBox(height: 24),
-        Container(
-          padding: EdgeInsetsDirectional.all(18.r),
-          decoration: BoxDecoration(
-            color: context.cardBg,
-            borderRadius: BorderRadius.circular(22.r),
-            border: Border.all(color: context.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                LocaleKeys.authResetOtpLabel.tr(),
-                style: AppTextStyles.semiBold12.copyWith(
-                  color: context.textSecondary,
-                ),
-              ),
-              const AppSizedBox(height: 14),
-              Center(
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Pinput(
-                    length: 6,
-                    controller: _otpController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    defaultPinTheme: defaultPinTheme,
-                    focusedPinTheme: focusedPinTheme,
-                    submittedPinTheme: submittedPinTheme,
-                    separatorBuilder: (_) => SizedBox(width: 6.w),
-                    onCompleted: (pin) => _onVerifyOtp(cubit, pin),
-                  ),
-                ),
-              ),
-              const AppSizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    LocaleKeys.authResetResendHint.tr(),
-                    style: AppTextStyles.regular12.copyWith(
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: state.canResend
-                        ? () => cubit.resendOtp(
-                              sentMessage:
-                                  LocaleKeys.authResetCodeSentSuccess.tr(),
-                            )
-                        : null,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      state.resendSeconds > 0
-                          ? LocaleKeys.authResetResendCountdown.tr(
-                              namedArgs: {'seconds': '${state.resendSeconds}'},
-                            )
-                          : LocaleKeys.authResetResendCta.tr(),
-                      style: AppTextStyles.semiBold12.copyWith(
-                        color: state.canResend
-                            ? context.accentPrimary
-                            : context.textSecondary.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const AppSizedBox(height: 18),
-              AppButton(
-                text: LocaleKeys.authResetVerifyCta.tr(),
-                isLoading: state.isLoading,
-                onPressed: () => _onVerifyOtp(cubit),
-              ),
-            ],
-          ),
-        ),
-        const AppSizedBox(height: 14),
-        Center(
-          child: TextButton(
-            onPressed: () => cubit.goToStep(1),
-            child: Text(
-              LocaleKeys.authResetChangeEmail.tr(),
-              style: AppTextStyles.semiBold12.copyWith(
-                color: context.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNewPasswordStep(
-    BuildContext context,
-    ForgotPasswordState state,
-    ForgotPasswordCubit cubit,
-  ) {
-    return Form(
-      key: _passwordFormKey,
-      child: Column(
-        key: const ValueKey('forgot_step_3'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildIconBadge(
-            context,
-            icon: HugeIcons.strokeRoundedSecurityCheck,
-            bgColor: context.oliveBadgeBg,
-            iconColor: context.oliveBadgeText,
-          ),
-          const AppSizedBox(height: 16),
-          Text(
-            LocaleKeys.authResetNewPassTitle.tr(),
-            style: AppTextStyles.semiBold24.copyWith(
-              color: context.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const AppSizedBox(height: 6),
-          Text(
-            LocaleKeys.authResetNewPassSubtitle.tr(),
-            style: AppTextStyles.regular14.copyWith(
-              color: context.textSecondary,
-              height: 1.55,
-            ),
-          ),
-          const AppSizedBox(height: 24),
-          Container(
-            padding: EdgeInsetsDirectional.all(18.r),
-            decoration: BoxDecoration(
-              color: context.cardBg,
-              borderRadius: BorderRadius.circular(22.r),
-              border: Border.all(color: context.cardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  LocaleKeys.authResetNewPassLabel.tr(),
-                  style: AppTextStyles.semiBold12.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-                const AppSizedBox(height: 8),
-                AppTextFormField(
-                  controller: _passwordController,
-                  hintText: '••••••••••',
-                  obscureText: _obscurePassword,
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  validator: ValidateAuthFields.validatePassword,
-                ),
-                const AppSizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 14.sp,
-                      color: context.oliveBadgeText,
-                    ),
-                    const AppSizedBox(width: 6),
-                    Text(
-                      LocaleKeys.authResetPassRule.tr(),
-                      style: AppTextStyles.regular12.copyWith(
-                        color: context.oliveBadgeText,
-                      ),
-                    ),
-                  ],
-                ),
-                const AppSizedBox(height: 16),
-                Text(
-                  LocaleKeys.authConfirmPasswordLabel.tr(),
-                  style: AppTextStyles.semiBold12.copyWith(
-                    color: context.textSecondary,
-                  ),
-                ),
-                const AppSizedBox(height: 8),
-                AppTextFormField(
-                  controller: _confirmPasswordController,
-                  hintText: '••••••••••',
-                  obscureText: _obscureConfirmPassword,
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(
-                      () => _obscureConfirmPassword = !_obscureConfirmPassword,
-                    ),
-                    icon: Icon(
-                      _obscureConfirmPassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  validator: (value) => ValidateAuthFields.validateConfirmPassword(
-                    value,
-                    _passwordController.text,
-                  ),
-                ),
-                const AppSizedBox(height: 20),
-                AppButton(
-                  text: LocaleKeys.authResetSavePassCta.tr(),
-                  isLoading: state.isLoading,
-                  onPressed: () => _onSavePassword(cubit),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

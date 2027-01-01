@@ -6,9 +6,10 @@ import 'package:tadbirrah/core/shared/household/utils/household_preferences_help
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
 import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
-import 'package:tadbirrah/core/widgets/app_buttom.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
-import 'package:tadbirrah/core/widgets/app_text_field_widget.dart';
+import 'package:tadbirrah/features/family/presentation/widgets/edit_household_name_sheet.dart';
+import 'package:tadbirrah/features/family/presentation/widgets/edit_member_names_sheet.dart';
+import 'package:tadbirrah/features/family/presentation/widgets/family_member_names_preview.dart';
 
 class FamilyBasicsCard extends StatelessWidget {
   const FamilyBasicsCard({
@@ -39,33 +40,21 @@ class FamilyBasicsCard extends StatelessWidget {
       );
 
   Future<void> _showEditNameSheet(BuildContext context) async {
-    final newName = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EditHouseholdNameSheet(initialName: householdName),
+    final newName = await EditHouseholdNameSheet.show(
+      context,
+      initialName: householdName,
     );
-
     if (newName != null && newName.isNotEmpty && newName != householdName) {
       onHouseholdNameChanged(newName);
     }
   }
 
   Future<void> _showEditMemberNamesSheet(BuildContext context) async {
-    final updated = await showModalBottomSheet<List<String>>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EditMemberNamesSheet(
-        familySize: familySize,
-        initialNames: memberNames,
-      ),
+    final updated = await EditMemberNamesSheet.show(
+      context,
+      familySize: familySize,
+      initialNames: memberNames,
     );
-
     if (updated != null) {
       onMemberNamesChanged(updated);
     }
@@ -79,9 +68,7 @@ class FamilyBasicsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.cardBg,
         borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: context.cardBorder,
-        ),
+        border: Border.all(color: context.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,9 +131,7 @@ class FamilyBasicsCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: context.softSurface,
                     borderRadius: BorderRadius.circular(10.r),
-                    border: Border.all(
-                      color: context.cardBorder,
-                    ),
+                    border: Border.all(color: context.cardBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -170,10 +155,7 @@ class FamilyBasicsCard extends StatelessWidget {
             ],
           ),
           const AppSizedBox(height: 14),
-          Divider(
-            color: context.subtleDivider,
-            height: 1,
-          ),
+          Divider(color: context.subtleDivider, height: 1),
           const AppSizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -208,9 +190,7 @@ class FamilyBasicsCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: context.softSurface,
                   borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(
-                    color: context.cardBorder,
-                  ),
+                  border: Border.all(color: context.cardBorder),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -249,146 +229,13 @@ class FamilyBasicsCard extends StatelessWidget {
             ],
           ),
           const AppSizedBox(height: 12),
-          // Member Names Row + Chips
-          Container(
-            padding: EdgeInsetsDirectional.all(12.r),
-            decoration: BoxDecoration(
-              color: context.softSurface,
-              borderRadius: BorderRadius.circular(14.r),
-              border: Border.all(color: context.cardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      LocaleKeys.familyMemberNamesTitle.tr(),
-                      style: AppTextStyles.semiBold12.copyWith(
-                        color: context.textPrimary,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => _showEditMemberNamesSheet(context),
-                      borderRadius: BorderRadius.circular(8.r),
-                      child: Padding(
-                        padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: 6.w,
-                          vertical: 2.h,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.edit_rounded,
-                              size: 13.sp,
-                              color: context.accentPrimary,
-                            ),
-                            const AppSizedBox(width: 4),
-                            Text(
-                              LocaleKeys.familyEdit.tr(),
-                              style: AppTextStyles.semiBold12.copyWith(
-                                fontSize: 11.sp,
-                                color: context.accentPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const AppSizedBox(height: 8),
-                if (memberNames.every((n) => n.trim().isEmpty))
-                  InkWell(
-                    onTap: () => _showEditMemberNamesSheet(context),
-                    borderRadius: BorderRadius.circular(10.r),
-                    child: Text(
-                      LocaleKeys.familyMemberNamesEmptyHint.tr(),
-                      style: AppTextStyles.regular12.copyWith(
-                        fontSize: 11.sp,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 6.w,
-                    runSpacing: 6.h,
-                    children: List.generate(familySize, (index) {
-                      final raw = index < memberNames.length
-                          ? memberNames[index].trim()
-                          : '';
-                      final isNamed = raw.isNotEmpty;
-                      final label = isNamed
-                          ? raw
-                          : LocaleKeys.familyMemberDefaultName.tr(
-                              namedArgs: {'number': '${index + 1}'},
-                            );
-                      return Container(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          6.w,
-                          4.h,
-                          10.w,
-                          4.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isNamed ? context.cardBg : Colors.transparent,
-                          borderRadius: BorderRadius.circular(100.r),
-                          border: Border.all(
-                            color: isNamed
-                                ? context.accentPrimary.withValues(alpha: 0.3)
-                                : context.cardBorder,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 18.w,
-                              height: 18.w,
-                              decoration: BoxDecoration(
-                                color: isNamed
-                                    ? context.oliveBadgeBg
-                                    : context.highSurface,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '${index + 1}',
-                                style: AppTextStyles.semiBold12.copyWith(
-                                  fontSize: 10.sp,
-                                  color: isNamed
-                                      ? context.oliveBadgeText
-                                      : context.textSecondary,
-                                  height: 1.0,
-                                ),
-                              ),
-                            ),
-                            const AppSizedBox(width: 6),
-                            Text(
-                              label,
-                              style: AppTextStyles.semiBold12.copyWith(
-                                fontSize: 11.sp,
-                                color: isNamed
-                                    ? context.textPrimary
-                                    : context.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ),
-              ],
-            ),
+          FamilyMemberNamesPreview(
+            familySize: familySize,
+            memberNames: memberNames,
+            onEditTap: () => _showEditMemberNamesSheet(context),
           ),
           const AppSizedBox(height: 14),
-          Divider(
-            color: context.subtleDivider,
-            height: 1,
-          ),
+          Divider(color: context.subtleDivider, height: 1),
           const AppSizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -427,15 +274,12 @@ class FamilyBasicsCard extends StatelessWidget {
                     vertical: 7.h,
                   ),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primary
-                        : context.softSurface,
+                    color:
+                        isSelected ? AppColors.primary : context.softSurface,
                     borderRadius: BorderRadius.circular(12.r),
                     border: isSelected
                         ? null
-                        : Border.all(
-                            color: context.cardBorder,
-                          ),
+                        : Border.all(color: context.cardBorder),
                   ),
                   child: Text(
                     '$preset',
@@ -480,11 +324,7 @@ class _StepperButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: isPrimary ? AppColors.primary : context.cardBg,
           borderRadius: BorderRadius.circular(8.r),
-          border: isPrimary
-              ? null
-              : Border.all(
-                  color: context.cardBorder,
-                ),
+          border: isPrimary ? null : Border.all(color: context.cardBorder),
         ),
         child: Center(
           child: Text(
@@ -494,361 +334,6 @@ class _StepperButton extends StatelessWidget {
               fontWeight: FontWeight.w700,
               height: 1.0,
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EditHouseholdNameSheet extends StatefulWidget {
-  const _EditHouseholdNameSheet({required this.initialName});
-
-  final String initialName;
-
-  @override
-  State<_EditHouseholdNameSheet> createState() =>
-      _EditHouseholdNameSheetState();
-}
-
-class _EditHouseholdNameSheetState extends State<_EditHouseholdNameSheet> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialName);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        20.w,
-        14.h,
-        20.w,
-        bottomInset + 24.h,
-      ),
-      decoration: BoxDecoration(
-        color: context.cardBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: context.cardBorder,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const AppSizedBox(height: 16),
-              Text(
-                LocaleKeys.familyEditNameTitle.tr(),
-                style: AppTextStyles.semiBold16.copyWith(
-                  color: context.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const AppSizedBox(height: 14),
-              AppTextFormField(
-                controller: _controller,
-                hintText: LocaleKeys.familyEditNameHint.tr(),
-                prefixIcon: Icon(
-                  Icons.home_rounded,
-                  color: context.accentPrimary,
-                  size: 20.sp,
-                ),
-                validator: (value) {
-                  final trimmed = value?.trim() ?? '';
-                  if (trimmed.isEmpty) {
-                    return LocaleKeys.familyEditNameEmptyError.tr();
-                  }
-                  return null;
-                },
-              ),
-              const AppSizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      text: LocaleKeys.familyCancel.tr(),
-                      height: 46.h,
-                      fontSize: 13.sp,
-                      backgroundColor: context.softSurface,
-                      textColor: context.textSecondary,
-                      borderColor: context.cardBorder,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                  const AppSizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      text: LocaleKeys.familySaveChanges.tr(),
-                      height: 46.h,
-                      fontSize: 13.sp,
-                      onPressed: () {
-                        if (!_formKey.currentState!.validate()) return;
-                        Navigator.of(context).pop(_controller.text.trim());
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EditMemberNamesSheet extends StatefulWidget {
-  const _EditMemberNamesSheet({
-    required this.familySize,
-    required this.initialNames,
-  });
-
-  final int familySize;
-  final List<String> initialNames;
-
-  @override
-  State<_EditMemberNamesSheet> createState() => _EditMemberNamesSheetState();
-}
-
-class _EditMemberNamesSheetState extends State<_EditMemberNamesSheet> {
-  late final List<TextEditingController> _controllers;
-
-  @override
-  void initState() {
-    super.initState();
-    _controllers = List.generate(
-      widget.familySize,
-      (i) => TextEditingController(
-        text: i < widget.initialNames.length ? widget.initialNames[i] : '',
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _fillQuickName(String name) {
-    if (_controllers.any((c) => c.text.trim() == name)) return;
-    final emptyIndex = _controllers.indexWhere((c) => c.text.trim().isEmpty);
-    if (emptyIndex == -1) return;
-    _controllers[emptyIndex].text = name;
-    _controllers[emptyIndex].selection = TextSelection.collapsed(
-      offset: name.length,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final maxSheetHeight = MediaQuery.sizeOf(context).height * 0.78;
-    final quickNames = [
-      LocaleKeys.setupQuickNameDad.tr(),
-      LocaleKeys.setupQuickNameMom.tr(),
-    ];
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxSheetHeight),
-      child: Container(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          20.w,
-          14.h,
-          20.w,
-          bottomInset + 20.h,
-        ),
-        decoration: BoxDecoration(
-          color: context.cardBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: context.cardBorder,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const AppSizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          LocaleKeys.familyEditMembersTitle.tr(),
-                          style: AppTextStyles.semiBold16.copyWith(
-                            color: context.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const AppSizedBox(height: 3),
-                        Text(
-                          LocaleKeys.familyEditMembersSubtitle.tr(),
-                          style: AppTextStyles.regular12.copyWith(
-                            fontSize: 11.sp,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ListenableBuilder(
-                    listenable: Listenable.merge(_controllers),
-                    builder: (context, _) {
-                      final entered =
-                          _controllers.map((c) => c.text.trim()).toSet();
-                      final hasEmpty =
-                          _controllers.any((c) => c.text.trim().isEmpty);
-                      if (!hasEmpty) return const SizedBox.shrink();
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: quickNames
-                            .where((name) => !entered.contains(name))
-                            .map(
-                              (name) => Padding(
-                                padding: EdgeInsetsDirectional.only(start: 6.w),
-                                child: InkWell(
-                                  onTap: () => _fillQuickName(name),
-                                  borderRadius: BorderRadius.circular(100.r),
-                                  child: Container(
-                                    padding: EdgeInsetsDirectional.symmetric(
-                                      horizontal: 10.w,
-                                      vertical: 5.h,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: context.oliveBadgeBg,
-                                      borderRadius:
-                                          BorderRadius.circular(100.r),
-                                    ),
-                                    child: Text(
-                                      '+ $name',
-                                      style: AppTextStyles.semiBold12.copyWith(
-                                        fontSize: 11.sp,
-                                        color: context.oliveBadgeText,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const AppSizedBox(height: 14),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: List.generate(widget.familySize, (index) {
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          bottom: index == widget.familySize - 1 ? 0 : 10.h,
-                        ),
-                        child: AppTextFormField(
-                          controller: _controllers[index],
-                          hintText: LocaleKeys.setupMemberPlaceholder.tr(
-                            namedArgs: {'number': '${index + 1}'},
-                          ),
-                          keyboardType: TextInputType.name,
-                          prefixIcon: SizedBox(
-                            width: 40.w,
-                            child: Center(
-                              child: Container(
-                                width: 24.w,
-                                height: 24.w,
-                                decoration: BoxDecoration(
-                                  color: context.softSurface,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: context.cardBorder),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '${index + 1}',
-                                  style: AppTextStyles.semiBold12.copyWith(
-                                    fontSize: 11.sp,
-                                    color: context.accentPrimary,
-                                    height: 1.0,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ),
-              const AppSizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      text: LocaleKeys.familyCancel.tr(),
-                      height: 46.h,
-                      fontSize: 13.sp,
-                      backgroundColor: context.softSurface,
-                      textColor: context.textSecondary,
-                      borderColor: context.cardBorder,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                  const AppSizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      text: LocaleKeys.familySaveChanges.tr(),
-                      height: 46.h,
-                      fontSize: 13.sp,
-                      onPressed: () {
-                        final names =
-                            _controllers.map((c) => c.text.trim()).toList();
-                        Navigator.of(context).pop(names);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ),
         ),
       ),

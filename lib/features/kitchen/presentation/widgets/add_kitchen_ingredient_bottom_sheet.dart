@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -8,7 +7,6 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:tadbirrah/core/functions/animated_snack_bar.dart';
 import 'package:tadbirrah/core/functions/normalize_arabic.dart';
 import 'package:tadbirrah/core/functions/pantry_unit_converter.dart';
-import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
@@ -17,6 +15,8 @@ import 'package:tadbirrah/core/widgets/app_buttom.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/app_text_field_widget.dart';
 import 'package:tadbirrah/features/kitchen/presentation/manager/cubit/kitchen_cubit.dart';
+import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_quantity_unit_card.dart';
+import 'package:tadbirrah/features/kitchen/presentation/widgets/kitchen_storage_expiry_card.dart';
 
 class AddKitchenIngredientBottomSheet extends StatefulWidget {
   const AddKitchenIngredientBottomSheet({super.key});
@@ -184,7 +184,8 @@ class _AddKitchenIngredientBottomSheetState
               : state.catalogIngredients
                   .where((i) {
                     final normalizedQuery = normalizeArabic(_query);
-                    return normalizeArabic(i.nameAr).contains(normalizedQuery) ||
+                    return normalizeArabic(i.nameAr)
+                            .contains(normalizedQuery) ||
                         normalizeArabic(i.category).contains(normalizedQuery);
                   })
                   .take(12)
@@ -215,7 +216,6 @@ class _AddKitchenIngredientBottomSheetState
                     ),
                   ),
                   const AppSizedBox(height: 16),
-
                   Row(
                     children: [
                       HugeIcon(
@@ -243,7 +243,6 @@ class _AddKitchenIngredientBottomSheetState
                     ],
                   ),
                   const AppSizedBox(height: 12),
-
                   AppTextFormField(
                     controller: _searchController,
                     hintText: 'ابحثي عن مكون (طماطم، فراخ، أرز...)',
@@ -255,7 +254,6 @@ class _AddKitchenIngredientBottomSheetState
                     onChanged: _onSearchChanged,
                   ),
                   const AppSizedBox(height: 14),
-
                   Text(
                     _query.trim().isEmpty
                         ? 'مكونات شائعة في المطبخ المصري'
@@ -301,201 +299,39 @@ class _AddKitchenIngredientBottomSheetState
                     }).toList(),
                   ),
                   const AppSizedBox(height: 16),
-
-                  // Quantity & Unit Card
-                  Container(
-                    padding: EdgeInsetsDirectional.all(16.r),
-                    decoration: _cardDecoration(context),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'الكمية والوحدة',
-                          style: AppTextStyles.semiBold14.copyWith(
-                            color: context.textPrimary,
-                          ),
-                        ),
-                        const AppSizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _QuantityButton(
-                              icon: Icons.add_rounded,
-                              isPrimary: true,
-                              onTap: () {
-                                final step = pantryStepForUnit(
-                                  _selectedUnit,
-                                  category: _selectedIngredient?.category,
-                                );
-                                setState(() => _quantity += step);
-                              },
-                            ),
-                            Text(
-                              _formatSelectedQuantity(),
-                              style: AppTextStyles.semiBold24.copyWith(
-                                color: context.textPrimary,
-                              ),
-                            ),
-                            _QuantityButton(
-                              icon: Icons.remove_rounded,
-                              isPrimary: false,
-                              onTap: () {
-                                final step = pantryStepForUnit(
-                                  _selectedUnit,
-                                  category: _selectedIngredient?.category,
-                                );
-                                if (_quantity > step) {
-                                  setState(() => _quantity -= step);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                        const AppSizedBox(height: 14),
-                        _SelectableChipsWrap(
-                          items: _units,
-                          selectedItem: _selectedUnit,
-                          onSelected: _onSelectUnit,
-                        ),
-                      ],
-                    ),
+                  KitchenQuantityUnitCard(
+                    formattedQuantity: _formatSelectedQuantity(),
+                    units: _units,
+                    selectedUnit: _selectedUnit,
+                    onIncrement: () {
+                      final step = pantryStepForUnit(
+                        _selectedUnit,
+                        category: _selectedIngredient?.category,
+                      );
+                      setState(() => _quantity += step);
+                    },
+                    onDecrement: () {
+                      final step = pantryStepForUnit(
+                        _selectedUnit,
+                        category: _selectedIngredient?.category,
+                      );
+                      if (_quantity > step) {
+                        setState(() => _quantity -= step);
+                      }
+                    },
+                    onUnitSelected: _onSelectUnit,
                   ),
                   const AppSizedBox(height: 14),
-
-                  // Storage Location & Expiry Card
-                  Container(
-                    padding: EdgeInsetsDirectional.all(16.r),
-                    decoration: _cardDecoration(context),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'مكان التخزين في البيت',
-                          style: AppTextStyles.semiBold14.copyWith(
-                            color: context.textPrimary,
-                          ),
-                        ),
-                        const AppSizedBox(height: 12),
-                        _SelectableChipsWrap(
-                          items: _locations,
-                          selectedItem: _selectedLocation,
-                          onSelected: (val) =>
-                              setState(() => _selectedLocation = val),
-                        ),
-                        const AppSizedBox(height: 12),
-                        GestureDetector(
-                          onTap: _pickDate,
-                          child: Container(
-                            padding: EdgeInsetsDirectional.symmetric(
-                              horizontal: 14.w,
-                              vertical: 11.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.softSurface,
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'تاريخ الصلاحية (اختياري)',
-                                  style: AppTextStyles.regular12.copyWith(
-                                    color: context.textSecondary,
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _expiryDate != null
-                                          ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}'
-                                          : 'اختاري التاريخ',
-                                      style: AppTextStyles.semiBold12.copyWith(
-                                        color: context.accentPrimary,
-                                      ),
-                                    ),
-                                    if (_expiryDate != null) ...[
-                                      const AppSizedBox(width: 6),
-                                      GestureDetector(
-                                        onTap: () =>
-                                            setState(() => _expiryDate = null),
-                                        child: Icon(
-                                          Icons.close_rounded,
-                                          size: 16.sp,
-                                          color: context.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                    const AppSizedBox(width: 6),
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedCalendarPlus01,
-                                      size: 16.sp,
-                                      color: context.accentPrimary,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const AppSizedBox(height: 10),
-                        Wrap(
-                          spacing: 8.w,
-                          runSpacing: 8.h,
-                          children: [
-                            (1, LocaleKeys.kitchenExpiryQuickTomorrow.tr()),
-                            (3, LocaleKeys.kitchenExpiryQuick3Days.tr()),
-                            (7, LocaleKeys.kitchenExpiryQuick1Week.tr()),
-                            (14, LocaleKeys.kitchenExpiryQuick2Weeks.tr()),
-                          ].map((preset) {
-                            final now = DateTime.now();
-                            final target = DateTime(
-                              now.year,
-                              now.month,
-                              now.day,
-                            ).add(Duration(days: preset.$1));
-                            final isSelected = _expiryDate != null &&
-                                _expiryDate!.year == target.year &&
-                                _expiryDate!.month == target.month &&
-                                _expiryDate!.day == target.day;
-                            return GestureDetector(
-                              onTap: () => setState(() {
-                                _expiryDate = isSelected ? null : target;
-                              }),
-                              child: Container(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                  horizontal: 11.w,
-                                  vertical: 6.h,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : context.softSurface,
-                                  borderRadius: BorderRadius.circular(100.r),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? AppColors.primary
-                                        : context.cardBorder,
-                                  ),
-                                ),
-                                child: Text(
-                                  preset.$2,
-                                  style: AppTextStyles.semiBold12.copyWith(
-                                    fontSize: 11.sp,
-                                    color: isSelected
-                                        ? AppColors.onPrimary
-                                        : context.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
+                  KitchenStorageExpiryCard(
+                    locations: _locations,
+                    selectedLocation: _selectedLocation,
+                    expiryDate: _expiryDate,
+                    onLocationSelected: (val) =>
+                        setState(() => _selectedLocation = val),
+                    onPickDate: _pickDate,
+                    onExpiryChanged: (val) =>
+                        setState(() => _expiryDate = val),
                   ),
-
-                  // Live Smart Merge Banner
                   if (existingMatch != null) ...[
                     const AppSizedBox(height: 14),
                     Container(
@@ -530,7 +366,6 @@ class _AddKitchenIngredientBottomSheetState
                     ),
                   ],
                   const AppSizedBox(height: 16),
-
                   AppButton(
                     text: '+ إضافة لمطبخي',
                     isLoading: state.isSubmitting,
@@ -541,95 +376,6 @@ class _AddKitchenIngredientBottomSheetState
             ),
           );
         },
-      ),
-    );
-  }
-
-  BoxDecoration _cardDecoration(BuildContext context) {
-    return BoxDecoration(
-      color: context.cardBg,
-      borderRadius: BorderRadius.circular(20.r),
-      border: Border.all(
-        color: context.cardBorder,
-      ),
-    );
-  }
-}
-
-class _SelectableChipsWrap extends StatelessWidget {
-  const _SelectableChipsWrap({
-    required this.items,
-    required this.selectedItem,
-    required this.onSelected,
-  });
-
-  final List<String> items;
-  final String selectedItem;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8.w,
-      runSpacing: 8.h,
-      children: items.map((item) {
-        final isSelected = item == selectedItem;
-        return GestureDetector(
-          onTap: () => onSelected(item),
-          child: Container(
-            padding: EdgeInsetsDirectional.symmetric(
-              horizontal: 14.w,
-              vertical: 8.h,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary : context.softSurface,
-              borderRadius: BorderRadius.circular(100.r),
-              border: Border.all(
-                color: isSelected ? AppColors.primary : context.cardBorder,
-              ),
-            ),
-            child: Text(
-              item,
-              style: AppTextStyles.semiBold12.copyWith(
-                color: isSelected
-                    ? AppColors.onPrimary
-                    : context.textSecondary,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _QuantityButton extends StatelessWidget {
-  const _QuantityButton({
-    required this.icon,
-    required this.isPrimary,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool isPrimary;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44.w,
-        height: 44.w,
-        decoration: BoxDecoration(
-          color: isPrimary ? AppColors.primary : context.softSurface,
-          borderRadius: BorderRadius.circular(14.r),
-        ),
-        child: Icon(
-          icon,
-          color: isPrimary ? AppColors.onPrimary : context.accentPrimary,
-          size: 22.sp,
-        ),
       ),
     );
   }

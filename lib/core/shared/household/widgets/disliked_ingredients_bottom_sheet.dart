@@ -5,9 +5,10 @@ import 'package:tadbirrah/core/functions/normalize_arabic.dart';
 import 'package:tadbirrah/core/localization/locale_keys.dart';
 import 'package:tadbirrah/core/shared/household/data/models/ingredient_model.dart';
 import 'package:tadbirrah/core/shared/household/utils/household_preferences_helper.dart';
+import 'package:tadbirrah/core/shared/household/widgets/disliked_ingredient_category_section.dart';
+import 'package:tadbirrah/core/shared/household/widgets/disliked_quick_exclude_groups.dart';
 import 'package:tadbirrah/core/theme/styles/app_colors.dart';
 import 'package:tadbirrah/core/theme/styles/app_text_styles.dart';
-import 'package:tadbirrah/core/theme/styles/theme_extensions.dart';
 import 'package:tadbirrah/core/widgets/app_buttom.dart';
 import 'package:tadbirrah/core/widgets/app_sized_box.dart';
 import 'package:tadbirrah/core/widgets/app_text_field_widget.dart';
@@ -257,85 +258,10 @@ class _DislikedIngredientsBottomSheetState
                   return ValueListenableBuilder<Set<String>>(
                     valueListenable: _selectedIdsNotifier,
                     builder: (context, selectedIds, _) {
-                      return Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          20.w,
-                          0,
-                          20.w,
-                          12.h,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              LocaleKeys.setupQuickExcludeGroupsTitle.tr(),
-                              style: AppTextStyles.semiBold12.copyWith(
-                                color: context.textSecondary,
-                              ),
-                            ),
-                            const AppSizedBox(height: 8),
-                            Wrap(
-                              spacing: 8.w,
-                              runSpacing: 8.h,
-                              children: _quickGroups.map((group) {
-                                final isFull =
-                                    group.isFullySelected(selectedIds);
-                                final count = group.ingredientIds.length;
-                                return InkWell(
-                                  onTap: () => _toggleGroup(group),
-                                  borderRadius: BorderRadius.circular(100.r),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: EdgeInsetsDirectional.symmetric(
-                                      horizontal: 12.w,
-                                      vertical: 7.h,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isFull
-                                          ? (isDark
-                                              ? AppColors.error
-                                                  .withValues(alpha: 0.30)
-                                              : AppColors.errorContainer
-                                                  .withValues(alpha: 0.75))
-                                          : context.softSurface,
-                                      borderRadius:
-                                          BorderRadius.circular(100.r),
-                                      border: Border.all(
-                                        color: isFull
-                                            ? errColor.withValues(alpha: 0.65)
-                                            : context.cardBorder,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          isFull
-                                              ? Icons.check_circle_rounded
-                                              : Icons.block_rounded,
-                                          size: 14.sp,
-                                          color: isFull
-                                              ? errColor
-                                              : context.textSecondary,
-                                        ),
-                                        const AppSizedBox(width: 6),
-                                        Text(
-                                          '${group.labelKey.tr()} ($count)',
-                                          style:
-                                              AppTextStyles.semiBold12.copyWith(
-                                            color: isFull
-                                                ? errColor
-                                                : context.textPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
+                      return DislikedQuickExcludeGroups(
+                        groups: _quickGroups,
+                        selectedIds: selectedIds,
+                        onToggleGroup: _toggleGroup,
                       );
                     },
                   );
@@ -380,83 +306,11 @@ class _DislikedIngredientsBottomSheetState
                             const AppSizedBox(height: 16),
                         itemBuilder: (context, index) {
                           final entry = entries[index];
-                          final categoryLabel =
-                              LocaleKeys.translateCategory(entry.key);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                categoryLabel,
-                                style: AppTextStyles.semiBold14.copyWith(
-                                  color: AppColors.secondary,
-                                ),
-                              ),
-                              const AppSizedBox(height: 8),
-                              Wrap(
-                                spacing: 8.w,
-                                runSpacing: 8.h,
-                                children: entry.value.map((ingredient) {
-                                  final isSelected =
-                                      selectedIds.contains(ingredient.id);
-                                  return InkWell(
-                                    onTap: () =>
-                                        _toggleIngredient(ingredient.id),
-                                    borderRadius: BorderRadius.circular(100.r),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 160),
-                                      padding: EdgeInsetsDirectional.symmetric(
-                                        horizontal: 13.w,
-                                        vertical: 8.h,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? (isDark
-                                                ? AppColors.error
-                                                    .withValues(alpha: 0.28)
-                                                : AppColors.errorContainer
-                                                    .withValues(alpha: 0.65))
-                                            : context.cardBg,
-                                        borderRadius:
-                                            BorderRadius.circular(100.r),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? errColor.withValues(alpha: 0.55)
-                                              : context.cardBorder,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            isSelected
-                                                ? Icons.close_rounded
-                                                : Icons.add_rounded,
-                                            size: 14.sp,
-                                            color: isSelected
-                                                ? errColor
-                                                : context.textSecondary,
-                                          ),
-                                          const AppSizedBox(width: 5),
-                                          Text(
-                                            ingredient.nameAr,
-                                            style: AppTextStyles.semiBold12
-                                                .copyWith(
-                                              color: isSelected
-                                                  ? errColor
-                                                  : context.textSecondary,
-                                              fontWeight: isSelected
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ],
+                          return DislikedIngredientCategorySection(
+                            categoryKey: entry.key,
+                            ingredients: entry.value,
+                            selectedIds: selectedIds,
+                            onToggleIngredient: _toggleIngredient,
                           );
                         },
                       );
