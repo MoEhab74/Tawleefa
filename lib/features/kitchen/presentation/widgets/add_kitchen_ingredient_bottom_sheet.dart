@@ -153,7 +153,7 @@ class _AddKitchenIngredientBottomSheetState
 
   Future<void> _submit() async {
     if (_selectedIngredient == null) {
-      AppSnackBar.showError(context, message: 'اختاري مكون من القائمة الأول.');
+      AppSnackBar.showError(context, message: 'اختار مكون من القائمة الأول.');
       return;
     }
 

@@ -79,7 +79,7 @@ class KitchenStorageExpiryCard extends StatelessWidget {
                       Text(
                         expiryDate != null
                             ? '${expiryDate!.day}/${expiryDate!.month}/${expiryDate!.year}'
-                            : 'اختاري التاريخ',
+                            : 'اختار التاريخ',
                         style: AppTextStyles.semiBold12.copyWith(
                           color: context.accentPrimary,
                         ),

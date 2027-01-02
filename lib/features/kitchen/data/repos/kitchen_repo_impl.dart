@@ -178,6 +178,8 @@ class KitchenRepoImpl implements KitchenRepo {
     final existingIndex = cachedPantry.indexWhere(
       (e) => e.ingredientId == ingredientId && !e.isExpired,
     );
+    // If an existing non-expired batch is found,
+    // merge the quantities and update the expiry date if provided. Otherwise, create a new pantry item.
     if (existingIndex != -1) {
       final existing = cachedPantry[existingIndex];
       final addedInExistingUnit = convertPantryQuantity(
@@ -212,9 +214,10 @@ class KitchenRepoImpl implements KitchenRepo {
             )
           : null,
     );
-
+    // Insert the new pantry item into the local database and update the memory cache.
     await appDatabase
         .addOrUpdatePantryItem(PantryItemMapper.toCompanion(localItem));
+        // ...cachedPantry this is to ensure the new item is added to the beginning of the list, maintaining order.
     _setMemoryCache(userId, [localItem, ...cachedPantry]);
     _pantryChangesController.add(null);
 
