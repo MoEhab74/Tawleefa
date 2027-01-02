@@ -24,4 +24,7 @@ abstract class FavoritesRepo {
     required bool isCurrentlyFavorite,
     RecipeModel? recipe,
   });
+
+  /// Clears user-specific in-memory favorites cache on logout / account switch.
+  void clearMemoryCache();
 }

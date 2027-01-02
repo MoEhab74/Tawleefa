@@ -60,4 +60,7 @@ abstract class KitchenRepo {
     required RecipeModel recipe,
     required int servings,
   });
+
+  /// Clears user-specific in-memory pantry cache on logout / account switch.
+  void clearMemoryCache();
 }

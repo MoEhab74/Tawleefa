@@ -28,6 +28,20 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
   Set<String>? _cookedTodayRecipeIds;
   Future<Set<String>>? _inFlightCookedToday;
 
+  @override
+  void clearMemoryCache() {
+    _cachedNoteIdsUserId = null;
+    _cachedNoteRecipeIds = null;
+    _cachedNoteIdsAt = null;
+    _inFlightNoteIds = null;
+    _cachedNotesUserId = null;
+    _notesByRecipeCache.clear();
+    _cookedTodayUserId = null;
+    _cookedTodayDate = null;
+    _cookedTodayRecipeIds = null;
+    _inFlightCookedToday = null;
+  }
+
   void _invalidateNoteIdsCache() {
     _cachedNoteRecipeIds = null;
     _cachedNoteIdsAt = null;
@@ -101,6 +115,10 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
       return _inFlightNoteIds!;
     }
 
+    if (_cachedNoteIdsUserId != userId) {
+      _cachedNoteRecipeIds = null;
+      _cachedNoteIdsAt = null;
+    }
     _cachedNoteIdsUserId = userId;
     final future = _fetchRecipeIdsWithNotes(userId);
     _inFlightNoteIds = future;
@@ -232,6 +250,9 @@ class RecipeDetailsRepoImpl implements RecipeDetailsRepo {
       return _inFlightCookedToday!;
     }
 
+    if (_cookedTodayUserId != userId || _cookedTodayDate != today) {
+      _cookedTodayRecipeIds = null;
+    }
     _cookedTodayUserId = userId;
     _cookedTodayDate = today;
     final future = () async {

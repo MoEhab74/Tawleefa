@@ -110,6 +110,14 @@ Future<void> setupGetIt() async {
       appDatabase: getIt<AppDatabase>(),
       shoppingRepo: getIt<ShoppingRepo>(),
       pushNotificationService: getIt<PushNotificationService>(),
+      onClearMemoryCaches: () {
+        getIt<KitchenRepo>().clearMemoryCache();
+        getIt<HouseholdRepo>().clearMemoryCache();
+        getIt<FavoritesRepo>().clearMemoryCache();
+        getIt<HomeRepo>().clearMemoryCache();
+        getIt<RecipeDetailsRepo>().clearMemoryCache();
+        getIt<MealHistoryRepo>().clearMemoryCache();
+      },
     ),
   );
 
@@ -186,6 +194,7 @@ Future<void> setupGetIt() async {
       supabaseClient: getIt<SupabaseClient>(),
       appDatabase: getIt<AppDatabase>(),
       onMealLogged: getIt<RecipeDetailsRepo>().onMealLogged,
+      onMealLogDeleted: getIt<MealHistoryRepo>().onMealLogDeleted,
     ),
   );
 

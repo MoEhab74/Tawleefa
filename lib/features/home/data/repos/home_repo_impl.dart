@@ -41,9 +41,10 @@ class HomeRepoImpl implements HomeRepo {
     required this.supabaseClient,
     required this.appDatabase,
     Stream<MealLoggedEvent>? onMealLogged,
+    Stream<void>? onMealLogDeleted,
   }) {
     onMealLogged?.listen((event) {
-      if (_cachedMealHistory != null) {
+      if (_cachedMealHistory != null && _cachedHistoryUserId == _userId) {
         _cachedMealHistory = [
           MealLogSummary(recipeId: event.recipeId, cookedAt: DateTime.now()),
           ..._cachedMealHistory!,
@@ -51,6 +52,18 @@ class HomeRepoImpl implements HomeRepo {
         _mealHistoryFetchedAt = DateTime.now();
       }
     });
+    onMealLogDeleted?.listen((_) {
+      _cachedMealHistory = null;
+      _mealHistoryFetchedAt = null;
+    });
+  }
+
+  @override
+  void clearMemoryCache() {
+    _cachedHistoryUserId = null;
+    _cachedMealHistory = null;
+    _mealHistoryFetchedAt = null;
+    _inFlightMealHistory = null;
   }
 
   @override
@@ -240,6 +253,10 @@ class HomeRepoImpl implements HomeRepo {
 
     final future = _fetchMealLogHistory(userId: userId, days: days);
     if (days == 60) {
+      if (_cachedHistoryUserId != userId) {
+        _cachedMealHistory = null;
+        _mealHistoryFetchedAt = null;
+      }
       _cachedHistoryUserId = userId;
       _inFlightMealHistory = future;
     }

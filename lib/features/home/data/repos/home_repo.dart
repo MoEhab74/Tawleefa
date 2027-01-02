@@ -13,4 +13,7 @@ abstract class HomeRepo {
   Future<Either<ErrorModel, List<MealLogSummary>>> getMealLogHistory({
     int days = 60,
   });
+
+  /// Clears user-specific in-memory meal history cache on logout / account switch.
+  void clearMemoryCache();
 }

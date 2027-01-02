@@ -58,6 +58,18 @@ class FavoritesRepoImpl implements FavoritesRepo {
   });
 
   @override
+  void clearMemoryCache() {
+    _cachedFavIdsUserId = null;
+    _cachedFavIds = null;
+    _cachedFavIdsAt = null;
+    _inFlightFavIds = null;
+    _cachedFavRecipesUserId = null;
+    _cachedFavRecipes = null;
+    _cachedFavRecipesAt = null;
+    _inFlightFavRecipes = null;
+  }
+
+  @override
   Stream<FavoriteChangeEvent> get onFavoritesChanged =>
       _changesController.stream;
 
@@ -94,6 +106,10 @@ class FavoritesRepoImpl implements FavoritesRepo {
       return _inFlightFavIds!;
     }
 
+    if (_cachedFavIdsUserId != userId) {
+      _cachedFavIds = null;
+      _cachedFavIdsAt = null;
+    }
     _cachedFavIdsUserId = userId;
     final future = _fetchFavoriteRecipeIds(userId);
     _inFlightFavIds = future;
@@ -113,6 +129,16 @@ class FavoritesRepoImpl implements FavoritesRepo {
       try {
         await _pendingRemoteMutation;
       } catch (_) {}
+    }
+    if (await appDatabase.hasPendingSyncForTable('favorites')) {
+      await syncService.syncPendingChanges();
+      if (await appDatabase.hasPendingSyncForTable('favorites')) {
+        final cached = await appDatabase.getAllCachedFavorites();
+        final ids = cached.map((e) => e.recipeId).toSet();
+        _cachedFavIds = ids;
+        _cachedFavIdsAt = DateTime.now();
+        return Right(Set<String>.of(ids));
+      }
     }
     try {
       final response = await supabaseClient
@@ -150,6 +176,10 @@ class FavoritesRepoImpl implements FavoritesRepo {
       return _inFlightFavRecipes!;
     }
 
+    if (_cachedFavRecipesUserId != userId) {
+      _cachedFavRecipes = null;
+      _cachedFavRecipesAt = null;
+    }
     _cachedFavRecipesUserId = userId;
     final future = _fetchFavoriteRecipes(userId);
     _inFlightFavRecipes = future;
@@ -188,6 +218,20 @@ class FavoritesRepoImpl implements FavoritesRepo {
     // 3) Push any pending offline edits to Supabase BEFORE pulling fresh data
     if (await appDatabase.hasPendingSyncForTable('favorites')) {
       await syncService.syncPendingChanges();
+      if (await appDatabase.hasPendingSyncForTable('favorites')) {
+        final cached = await appDatabase.getAllCachedFavorites();
+        final recipes = cached
+            .map((row) => RecipeModel.fromJson(
+                  jsonDecode(row.recipeJson) as Map<String, dynamic>,
+                ))
+            .toList();
+        _cachedFavIdsUserId = userId;
+        _cachedFavIds = recipes.map((r) => r.id).toSet();
+        _cachedFavIdsAt = DateTime.now();
+        _cachedFavRecipes = recipes;
+        _cachedFavRecipesAt = DateTime.now();
+        return Right(recipes);
+      }
     }
     try {
       final response = await supabaseClient

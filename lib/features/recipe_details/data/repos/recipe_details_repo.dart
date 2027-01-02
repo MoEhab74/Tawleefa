@@ -48,4 +48,7 @@ abstract class RecipeDetailsRepo {
   /// Removes [recipeId] from today's in-memory cooked cache when a user
   /// deletes a meal log from Meal History.
   void clearCookedTodayCacheFor(String recipeId);
+
+  /// Clears user-specific in-memory notes & cooked-today caches on logout.
+  void clearMemoryCache();
 }

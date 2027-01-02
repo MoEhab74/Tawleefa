@@ -41,6 +41,14 @@ class KitchenRepoImpl implements KitchenRepo {
           connectivityService: connectivityService,
         );
 
+  @override
+  void clearMemoryCache() {
+    _cachedPantryUserId = null;
+    _cachedPantry = null;
+    _cachedPantryAt = null;
+    _inFlightGetPantry = null;
+  }
+
   void _invalidatePantryMemoryCache() {
     _cachedPantry = null;
     _cachedPantryAt = null;
@@ -99,6 +107,10 @@ class KitchenRepoImpl implements KitchenRepo {
       return _inFlightGetPantry!;
     }
 
+    if (_cachedPantryUserId != userId) {
+      _cachedPantry = null;
+      _cachedPantryAt = null;
+    }
     _cachedPantryUserId = userId;
     final future = _fetchPantryItems(userId);
     _inFlightGetPantry = future;
@@ -125,6 +137,12 @@ class KitchenRepoImpl implements KitchenRepo {
 
     if (await appDatabase.hasPendingSyncForTable('pantry_items')) {
       await syncService.syncPendingChanges();
+      if (await appDatabase.hasPendingSyncForTable('pantry_items')) {
+        final cached = await appDatabase.getAllCachedPantryItems();
+        final models = cached.map(PantryItemMapper.toModel).toList();
+        _setMemoryCache(userId, models);
+        return Right(models);
+      }
     }
 
     try {

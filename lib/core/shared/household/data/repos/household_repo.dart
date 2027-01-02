@@ -30,4 +30,7 @@ abstract class HouseholdRepo {
   Future<Either<ErrorModel, HouseholdModel>> updateHousehold(
     HouseholdModel household,
   );
+
+  /// Clears user-specific in-memory household cache on logout / account switch.
+  void clearMemoryCache();
 }

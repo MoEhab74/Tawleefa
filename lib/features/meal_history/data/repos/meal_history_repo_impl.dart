@@ -9,6 +9,7 @@ import 'package:tadbirrah/features/recipe_details/data/repos/recipe_details_repo
 
 class MealHistoryRepoImpl implements MealHistoryRepo {
   final SupabaseClient supabaseClient;
+  final _mealLogDeletedController = StreamController<void>.broadcast();
 
   static const _cacheTtl = Duration(seconds: 30);
   String? _cachedUserId;
@@ -20,6 +21,15 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
     Stream<MealLoggedEvent>? onMealLogged,
   }) {
     onMealLogged?.listen((_) => _logsCache.clear());
+  }
+
+  @override
+  Stream<void> get onMealLogDeleted => _mealLogDeletedController.stream;
+
+  @override
+  void clearMemoryCache() {
+    _cachedUserId = null;
+    _logsCache.clear();
   }
 
   String? get _userId => supabaseClient.auth.currentUser?.id;
@@ -97,6 +107,7 @@ class MealHistoryRepoImpl implements MealHistoryRepo {
           );
         }
       }
+      _mealLogDeletedController.add(null);
 
       return const Right(null);
     } on PostgrestException catch (e) {

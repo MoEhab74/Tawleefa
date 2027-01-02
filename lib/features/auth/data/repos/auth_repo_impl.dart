@@ -17,6 +17,7 @@ class AuthRepoImpl implements AuthRepo {
   final AppDatabase appDatabase;
   final ShoppingRepo shoppingRepo;
   final PushNotificationService pushNotificationService;
+  final void Function()? onClearMemoryCaches;
 
   AuthRepoImpl({
     required this.supabaseClient,
@@ -24,6 +25,7 @@ class AuthRepoImpl implements AuthRepo {
     required this.appDatabase,
     required this.shoppingRepo,
     required this.pushNotificationService,
+    this.onClearMemoryCaches,
   });
 
   @override
@@ -190,6 +192,7 @@ class AuthRepoImpl implements AuthRepo {
       } catch (_) {}
 
       await appDatabase.clearUserCache();
+      onClearMemoryCaches?.call();
       await householdSetupService.clearHouseholdSetupScreenSeen();
       await shoppingRepo.clearAll();
 
@@ -227,6 +230,7 @@ class AuthRepoImpl implements AuthRepo {
       } catch (_) {}
 
       await appDatabase.clearUserCache();
+      onClearMemoryCaches?.call();
       await householdSetupService.clearHouseholdSetupScreenSeen();
       await shoppingRepo.clearAll();
 

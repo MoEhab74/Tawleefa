@@ -94,7 +94,7 @@ class CachedRecipes extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
   int get schemaVersion => 7;
@@ -134,10 +134,16 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
-  // Save a list of ingredients to the local database. If an ingredient already exists, it will be updated.
-  Future<void> saveIngredients(List<CachedIngredientsCompanion> items) async {
-    await batch((batch) {
-      batch.insertAllOnConflictUpdate(cachedIngredients, items);
+  // Atomically replace all cached ingredients so deleted remote items do not
+  // linger locally or skew the background count-check.
+  Future<void> replaceAllIngredients(
+    List<CachedIngredientsCompanion> items,
+  ) async {
+    await transaction(() async {
+      await delete(cachedIngredients).go();
+      await batch((batch) {
+        batch.insertAllOnConflictUpdate(cachedIngredients, items);
+      });
     });
   }
 

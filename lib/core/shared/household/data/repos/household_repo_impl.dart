@@ -60,6 +60,14 @@ class HouseholdRepoImpl implements HouseholdRepo {
       _householdChangesController.stream;
 
   @override
+  void clearMemoryCache() {
+    _cachedHouseholdUserId = null;
+    _cachedHousehold = null;
+    _cachedHouseholdAt = null;
+    _inFlightGetHousehold = null;
+  }
+
+  @override
   HouseholdModel? get cachedHousehold {
     final userId = supabaseClient.auth.currentUser?.id;
     if (userId == null || _cachedHouseholdUserId != userId) return null;
@@ -128,6 +136,10 @@ class HouseholdRepoImpl implements HouseholdRepo {
       return _inFlightGetHousehold!;
     }
 
+    if (_cachedHouseholdUserId != userId) {
+      _cachedHousehold = null;
+      _cachedHouseholdAt = null;
+    }
     _cachedHouseholdUserId = userId;
     final future = _fetchHousehold(userId);
     _inFlightGetHousehold = future;
@@ -169,6 +181,15 @@ class HouseholdRepoImpl implements HouseholdRepo {
     // 3) Push any pending offline household edits before pulling fresh data.
     if (await appDatabase.hasPendingSyncForTable('households')) {
       await syncService.syncPendingChanges();
+      if (await appDatabase.hasPendingSyncForTable('households')) {
+        final cached = await _readCachedHousehold(userId);
+        if (cached != null) {
+          _cachedHouseholdUserId = userId;
+          _cachedHousehold = cached;
+          _cachedHouseholdAt = DateTime.now();
+          return Right(cached);
+        }
+      }
     }
 
     try {
@@ -322,7 +343,9 @@ class HouseholdRepoImpl implements HouseholdRepo {
         )
         .toList();
 
-    await appDatabase.saveIngredients(companions);
+    if (companions.isNotEmpty) {
+      await appDatabase.replaceAllIngredients(companions);
+    }
     _cachedIngredients = ingredients;
     await CacheHelper.saveData(
       key: _ingredientsLastSyncKey,
