@@ -5,9 +5,10 @@
     <!-- لإعادة جدولة الإشعارات تلقائياً لو الموبايل عمل Restart -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- لجدولة التذكير في الدقيقة المحددة بالظبط على Android 12+ -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- لجدولة التذكير على Android 12 وأقل (على Android 13+ التطبيق بيستخدم inexactAllowWhileIdle بدون مخالفة لسياسة Google Play) -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <application
         android:label="Tawleefa"
         android:name="${applicationName}"
@@ -40,7 +41,7 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <!-- Accepts URIs that begin with YOUR_SCHEME://YOUR_HOST -->
         <data
-          android:scheme="io.supabase.flutterquickstart"
+          android:scheme="com.tawleefa.app"
           android:host="login-callback" />
       </intent-filter>
         </activity>
